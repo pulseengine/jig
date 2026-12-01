@@ -252,6 +252,15 @@ jobs:
           cd release-assets
           sha256sum ./* > SHA256SUMS.txt
           cat SHA256SUMS.txt
+      # The notes are written in the version bump PR (docs/releasing.md) and
+      # must have the fleet shape (REQ-032) before anything is signed. jig
+      # judges them with the binary this run built from the tagged commit.
+      - name: Check the release notes (REQ-032)
+        run: |
+          set -euo pipefail
+          notes="docs/release-notes/${VERSION}.md"
+          [ -f "$notes" ] || { echo "no $notes: write it in the version bump PR (docs/releasing.md)"; exit 1; }
+          bin/jig release-notes --tag "$VERSION" --repo "$GITHUB_REPOSITORY" "$notes"
       # Nothing is attested or signed from a branch, whatever started the run.
       - name: Sign only from a tag ref
         run: |
@@ -281,26 +290,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          notes=$(mktemp)
-          cat > "$notes" <<EOF
-          Work in progress; no production-ready claims.
-
-          Verify this release:
-
-              cosign verify-blob \\
-                --certificate-identity 'https://github.com/pulseengine/jig/.github/workflows/release.yml@refs/tags/${VERSION}' \\
-                --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' \\
-                --bundle SHA256SUMS.txt.cosign.bundle SHA256SUMS.txt
-              sha256sum -c --ignore-missing SHA256SUMS.txt
-              gh attestation verify jig-${VERSION}-<target>.tar.gz --repo pulseengine/jig
-
-          jig-${VERSION}-wasm32-wasip2.wasm is jig as a WASI 0.2 component:
-
-              wasmtime run --dir=. jig-${VERSION}-wasm32-wasip2.wasm pins .
-
-          jig confined is native only; jig lockfiles and jig names spawn cargo
-          and git and are not checked as wasm.
-          EOF
+          notes="docs/release-notes/${VERSION}.md"
           # Never overwrite published assets: to re-run, delete the release.
           if gh release view "$VERSION" >/dev/null 2>&1; then
             echo "release $VERSION already exists; delete it before re-running" >&2

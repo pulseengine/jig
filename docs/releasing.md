@@ -4,12 +4,17 @@ jig cuts signed releases (owner decision, 2026-11-21) so that varve can carry
 it in the pulseengine layer and callers can run a binary whose digest they
 pinned.
 
-1. Bump `version` in Cargo.toml, merge through the queue, and wait for main CI
-   to succeed on the merge commit.
+1. Bump `version` in Cargo.toml and write `docs/release-notes/v<version>.md`
+   in the fleet shape (`jig docs release-notes`; `docs/release-notes/v0.1.9.md`
+   is an example). CI runs `jig release-notes` on it, so the bump PR is red
+   on bad notes. Merge through the queue, and wait for main CI to succeed on
+   the merge commit.
 2. Tag that commit with a signed, annotated `v<version>` tag and push the tag.
    `.github/workflows/release.yml` builds the three archives, the
    wasm32-wasip2 component (checked under wasmtime against native jig first,
-   REQ-030), the SBOM and the docs archive, signs SHA256SUMS.txt keyless with
+   REQ-030), the SBOM and the docs archive, checks the notes file with the
+   jig it built (REQ-032; no file or a red check stops the release before
+   anything is signed), signs SHA256SUMS.txt keyless with
    cosign and attests the archives and the component. It refuses a tag that
    does not name the Cargo.toml version.
 3. Verify the release from outside the workflow:

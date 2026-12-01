@@ -6,6 +6,13 @@ are described in their GitHub release notes.
 
 ## Unreleased
 
+- release.yml: the release body is `docs/release-notes/<tag>.md`, written in
+  the version bump PR, and the tag run checks it with `jig release-notes`
+  (the jig it built) before anything is signed; a missing file or a red
+  check stops the release. CI checks the notes for the Cargo.toml version
+  when the file exists. `docs/release-notes/v0.1.9.md` is jig v0.1.9's
+  notes rewritten in the shape, as the example. Owner review: this changes
+  the signing path.
 - `jig release-notes --tag <TAG> [FILE]`: judges release notes against the
   fleet shape (kiln v0.9.1, release-execution step 5c): an opening
   paragraph, `## Changes`, a `cosign verify-blob` command with the exact

@@ -134,6 +134,14 @@ jobs:
           "$JIG" verdict --self-test
           "$JIG" pins .
           "$JIG" cli-help -- "$JIG"
+          # The notes for the version in Cargo.toml, once written (release.yml
+          # refuses a tag without them): a bump PR is red on bad notes.
+          v="v$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
+          if [ -f "docs/release-notes/$v.md" ]; then
+            "$JIG" release-notes --tag "$v" --repo "$GITHUB_REPOSITORY" "docs/release-notes/$v.md"
+          else
+            echo "no docs/release-notes/$v.md yet; release.yml requires it for the tag"
+          fi
       # Run what we build (REQ-028): the wasm32-wasip2 jig under the pinned
       # wasmtime must give native jig's output and exit code for pins, the verdict
       # self-test and a could-not-run verdict (exit 2), and turn red on a
