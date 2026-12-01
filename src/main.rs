@@ -921,7 +921,15 @@ fn run_cli_help(f: Format, config: Option<&Path>, target: &[String]) -> u8 {
                     Err(e) => return could_not_run(f, &e),
                 };
                 let content = *mode == Mode::Plain;
-                findings.extend(clihelp::judge(&cfg, &name, flag, *mode, &out, content));
+                findings.extend(clihelp::judge(
+                    &cfg,
+                    &name,
+                    flag,
+                    *mode,
+                    &out,
+                    content,
+                    path.is_empty(),
+                ));
                 if content {
                     plain.push(out);
                 }

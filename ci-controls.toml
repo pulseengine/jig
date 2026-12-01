@@ -409,6 +409,13 @@ plant = "ci-controls/cli-help-req-id"
 stderr_or_stdout_matches = 'CH4 refs .* line 7: a requirement id'
 
 [[control]]
+id = "cli-help-req-word-id"
+check = "cli-help: jig cli-help"
+run = '"$JIG" cli-help -- sh ci-controls/fixtures/cli-help/cli.sh'
+plant = "ci-controls/cli-help-req-word-id"
+stderr_or_stdout_matches = 'CH4 refs .* line 7: a requirement id'
+
+[[control]]
 id = "cli-help-help-exit-1"
 check = "cli-help: jig cli-help"
 run = '"$JIG" cli-help -- sh ci-controls/fixtures/cli-help/cli.sh'

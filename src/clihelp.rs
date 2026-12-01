@@ -463,7 +463,7 @@ pub fn too_wide(text: &str, allowed: usize) -> Vec<(usize, usize)> {
 static REFS: LazyLock<[(Regex, &'static str); 4]> = LazyLock::new(|| {
     [
         (
-            Regex::new(r"\b(REQ|DD|SR|VER)-\d+").unwrap(),
+            Regex::new(r"\b(REQ|DD|SR|VER)-([A-Z][A-Z0-9]*-)*\d+").unwrap(),
             "a requirement id",
         ),
         (
@@ -480,6 +480,9 @@ static REFS: LazyLock<[(Regex, &'static str); 4]> = LazyLock::new(|| {
         ),
     ]
 });
+
+/// Inline code spans: an example value in backticks (`2026.07.0`) is not a version claim.
+static CODE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"`[^`]*`").unwrap());
 
 static BRACKETS: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"\[(default|possible values|aliases|env|short aliases|alias): [^\]]*\]").unwrap()
@@ -498,8 +501,11 @@ pub fn refs(text: &str) -> Vec<(usize, &'static str)> {
             continue;
         }
         let clean = BRACKETS.replace_all(line, "");
-        for (re, what) in REFS.iter() {
-            if re.is_match(&clean) {
+        let no_code = CODE.replace_all(&clean, "");
+        for (k, (re, what)) in REFS.iter().enumerate() {
+            // Ids and issue refs count anywhere; versions only outside code spans.
+            let hay = if k < 2 { &clean } else { &no_code };
+            if re.is_match(hay) {
                 v.push((i + 1, *what));
                 break;
             }
@@ -542,6 +548,7 @@ pub fn judge(
     mode: Mode,
     out: &Output,
     content: bool,
+    top: bool,
 ) -> Vec<Finding> {
     let mut v = Vec::new();
     let f = |rule: &'static str, line: usize, detail: String| Finding {
@@ -588,8 +595,10 @@ pub fn judge(
     if !content {
         return v;
     }
-    for s in lay.sections.iter().filter(|s| s.is_commands()) {
-        for r in &s.rows {
+    let lists: Vec<&Section> = lay.sections.iter().filter(|s| s.is_commands()).collect();
+    for s in &lists {
+        // CH2 judges the top-level command list only (owner's wording, rule 7b).
+        for r in s.rows.iter().filter(|_| top) {
             let n = r.desc.chars().count();
             if n > cfg.desc_max {
                 v.push(f(
@@ -602,12 +611,14 @@ pub fn judge(
                 ));
             }
         }
-        if s.rows.len() > cfg.per_heading_max {
+        // CH3: over the limit with no grouping; commands split over several
+        // headings pass (owner's wording, rule 7b).
+        if lists.len() == 1 && s.rows.len() > cfg.per_heading_max {
             v.push(f(
                 "CH3 ungrouped",
                 s.rows.first().map_or(0, |r| r.line),
                 format!(
-                    "{} commands under '{}:', over {}; group them under headings",
+                    "{} commands under '{}:' and no other heading, over {}; group them under headings",
                     s.rows.len(),
                     s.heading,
                     cfg.per_heading_max
