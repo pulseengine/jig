@@ -446,3 +446,78 @@ check = "cli-help: jig cli-help"
 run = 'out=$("$JIG" cli-help -- sh ci-controls/fixtures/cli-help/cli.sh); rc=$?; printf "%s\n" "$out"; case "$out" in *"CH3 ungrouped"*) exit $rc;; esac; echo "CH3 not reported"; exit 0'
 plant = "ci-controls/cli-help-long-line-ungrouped"
 stderr_or_stdout_matches = 'CH1 width .* over the 100'
+
+# rivet: verifies REQ-032
+# jig release-notes on a fixture release body (fake pulseengine/demo v1.2.3,
+# kiln v0.9.1's shape; green unplanted). Each plant replaces notes.md with a
+# copy that breaks one rule; the check must go red naming that rule.
+
+[[control]]
+id = "notes-no-opening"
+check = "release-notes: jig release-notes"
+run = '"$JIG" release-notes --tag v1.2.3 --repo pulseengine/demo ci-controls/fixtures/release-notes/notes.md'
+plant = "ci-controls/notes-no-opening"
+stderr_or_stdout_matches = 'RN1 opening: no opening paragraph'
+
+[[control]]
+id = "notes-no-changes"
+check = "release-notes: jig release-notes"
+run = '"$JIG" release-notes --tag v1.2.3 --repo pulseengine/demo ci-controls/fixtures/release-notes/notes.md'
+plant = "ci-controls/notes-no-changes"
+stderr_or_stdout_matches = 'RN2 changes: no .## Changes. section'
+
+[[control]]
+id = "notes-no-verify"
+check = "release-notes: jig release-notes"
+run = '"$JIG" release-notes --tag v1.2.3 --repo pulseengine/demo ci-controls/fixtures/release-notes/notes.md'
+plant = "ci-controls/notes-no-verify"
+stderr_or_stdout_matches = 'RN3 identity: no .cosign verify-blob. command'
+
+[[control]]
+id = "notes-wrong-tag-identity"
+check = "release-notes: jig release-notes"
+run = '"$JIG" release-notes --tag v1.2.3 --repo pulseengine/demo ci-controls/fixtures/release-notes/notes.md'
+plant = "ci-controls/notes-wrong-tag-identity"
+stderr_or_stdout_matches = 'RN3 identity line 18: identity names refs/tags/v1.2.2, the tag is v1.2.3'
+
+[[control]]
+id = "notes-wrong-repo-identity"
+check = "release-notes: jig release-notes"
+run = '"$JIG" release-notes --tag v1.2.3 --repo pulseengine/demo ci-controls/fixtures/release-notes/notes.md'
+plant = "ci-controls/notes-wrong-repo-identity"
+stderr_or_stdout_matches = 'RN3 identity line 18: identity names repository pulseengine/other'
+
+[[control]]
+id = "notes-identity-regexp"
+check = "release-notes: jig release-notes"
+run = '"$JIG" release-notes --tag v1.2.3 --repo pulseengine/demo ci-controls/fixtures/release-notes/notes.md'
+plant = "ci-controls/notes-identity-regexp"
+stderr_or_stdout_matches = 'RN3 identity line 18: the verify command uses --certificate-identity-regexp'
+
+[[control]]
+id = "notes-no-limitations"
+check = "release-notes: jig release-notes"
+run = '"$JIG" release-notes --tag v1.2.3 --repo pulseengine/demo ci-controls/fixtures/release-notes/notes.md'
+plant = "ci-controls/notes-no-limitations"
+stderr_or_stdout_matches = 'RN4 limitations: no .## Known limitations. section'
+
+[[control]]
+id = "notes-no-falsification"
+check = "release-notes: jig release-notes"
+run = '"$JIG" release-notes --tag v1.2.3 --repo pulseengine/demo ci-controls/fixtures/release-notes/notes.md'
+plant = "ci-controls/notes-no-falsification"
+stderr_or_stdout_matches = 'RN5 falsification: no .## Falsification statement. section'
+
+[[control]]
+id = "notes-falsification-no-phrase"
+check = "release-notes: jig release-notes"
+run = '"$JIG" release-notes --tag v1.2.3 --repo pulseengine/demo ci-controls/fixtures/release-notes/notes.md'
+plant = "ci-controls/notes-falsification-no-phrase"
+stderr_or_stdout_matches = 'RN5 falsification line 27: the section does not say .This release is wrong if.'
+
+[[control]]
+id = "notes-falsification-prose-only"
+check = "release-notes: jig release-notes"
+run = '"$JIG" release-notes --tag v1.2.3 --repo pulseengine/demo ci-controls/fixtures/release-notes/notes.md'
+plant = "ci-controls/notes-falsification-prose-only"
+stderr_or_stdout_matches = 'RN5 falsification line 27: no checkable condition'

@@ -7,5 +7,6 @@ pub mod docs;
 pub mod lockfiles;
 pub mod names;
 pub mod pins;
+pub mod relnotes;
 pub mod verdict;
 pub mod yaml;
