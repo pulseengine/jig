@@ -529,9 +529,10 @@ artifacts:
       run without a terminal at COLUMNS 60, 80 and 120, under a
       pseudo-terminal of those widths, and without a terminal at the
       default); a list description or continuation that starts in the name
-      column; a command description over 60 characters; more than 8
-      commands under one heading; a requirement id, issue reference or
-      version in help text; -h or --help exiting non-zero or printing
+      column; a description over 60 characters in the top-level command
+      list; more than 8 commands under a single command heading (grouped
+      commands pass); a requirement id or issue reference in help text, or
+      a version outside an inline code span; -h or --help exiting non-zero or printing
       nothing; an unknown flag not exiting 2; -h longer than --help; a
       top-level --help without an Examples section (owner, 2026-11-28; the
       plugin's cli-conventions rules 7 and 7b). The thresholds are org

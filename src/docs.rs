@@ -311,11 +311,14 @@ One line per finding, with the modes it was seen in:
   CH1b separable   in a list, a description or its continuation starts in
                    the name column (wrapped under the names). A description
                    on its own line must sit 4 or more columns deeper.
-  CH2  desc        a command description over 60 characters.
-  CH3  ungrouped   over 8 commands under one heading.
-  CH4  refs        a requirement id (REQ-, DD-, SR-, VER-), an issue ref (#12)
-                   or a version (v1.2, 1.2.3) in help text; the Usage line,
-                   Examples and clap's [default: ...] brackets are skipped.
+  CH2  desc        a description over 60 characters in the top-level command
+                   list.
+  CH3  ungrouped   over 8 commands under one heading with no other command
+                   heading; commands grouped under several headings pass.
+  CH4  refs        a requirement id (REQ-12, DD-3, REQ-NAME-001), an issue ref
+                   (#12) or a version (v1.2, 1.2.3) in help text. Skipped: the
+                   Usage line, Examples, clap's [default: ...] brackets, and
+                   versions inside `code spans` (example values).
   CH5  exit        -h or --help exits non-zero or prints nothing.
   CH6  unknown     an unknown flag does not exit 2.
   CH7  short-long  -h longer than --help, or the top-level --help has no

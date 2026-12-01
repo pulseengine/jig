@@ -18,6 +18,11 @@ are described in their GitHub release notes.
   one per rule plus a fixture with an over-long line and 9 ungrouped
   commands that must report both. Callers opt in through the composite
   action (`command: cli-help`); varve is the pilot.
+- cli-help follows the owner's wording (rule 7b): CH2 judges the top-level
+  command list only, CH3 passes commands grouped under several headings,
+  CH4 skips versions inside `code spans` and catches REQ-NAME-001 style ids.
+  Found by running it on varve main (#414): no width finding at any width,
+  and the remaining findings are 13 requirement ids in varve's help.
 - **CLI change:** clap's generated `help` subcommand is gone, so `jig help`
   and `jig help <command>` now exit 2; use `jig --help` and
   `jig <command> --help`. No pulseengine repository runs `jig help` (GitHub

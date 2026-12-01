@@ -101,12 +101,20 @@ fn refs_find_ids_issues_and_versions() {
 fn widths_are_judged_against_each_run() {
     let cfg = Config::org().unwrap();
     let line = format!("Commands:\n  check   {}\n", "x".repeat(70));
-    let f = judge(&cfg, "demo", "-h", Mode::Tty(60), &ok(&line), false);
+    let f = judge(&cfg, "demo", "-h", Mode::Tty(60), &ok(&line), false, true);
     assert_eq!(f.len(), 1);
     assert_eq!(f[0].rule, "CH1 width");
     assert!(f[0].detail.contains("over the 60"), "{}", f[0].detail);
     // The same text fits a 100-column run.
-    let f = judge(&cfg, "demo", "-h", Mode::Columns(120), &ok(&line), false);
+    let f = judge(
+        &cfg,
+        "demo",
+        "-h",
+        Mode::Columns(120),
+        &ok(&line),
+        false,
+        true,
+    );
     assert!(f.iter().all(|x| x.rule != "CH1 width"), "{f:?}");
     assert_eq!(Mode::Columns(120).allowed(100), 100);
     assert_eq!(Mode::Plain.allowed(100), 100);
@@ -119,10 +127,10 @@ fn content_rules_run_on_the_plain_output_only() {
     for i in 0..9 {
         t += &format!("  c{i}  Command {i} (REQ-{i})\n");
     }
-    let plain = judge(&cfg, "demo", "-h", Mode::Plain, &ok(&t), true);
+    let plain = judge(&cfg, "demo", "-h", Mode::Plain, &ok(&t), true, true);
     assert!(plain.iter().any(|f| f.rule == "CH3 ungrouped"));
     assert!(plain.iter().any(|f| f.rule == "CH4 refs"));
-    let tty = judge(&cfg, "demo", "-h", Mode::Tty(80), &ok(&t), false);
+    let tty = judge(&cfg, "demo", "-h", Mode::Tty(80), &ok(&t), false, true);
     assert!(tty.is_empty(), "{tty:?}");
 }
 
@@ -133,10 +141,10 @@ fn a_failing_help_call_is_ch5() {
         code: Some(1),
         stdout: CLAP_TOP.into(),
     };
-    let f = judge(&cfg, "demo", "--help", Mode::Plain, &bad, true);
+    let f = judge(&cfg, "demo", "--help", Mode::Plain, &bad, true, true);
     assert_eq!(f.len(), 1);
     assert_eq!(f[0].rule, "CH5 exit");
-    let empty = judge(&cfg, "demo", "--help", Mode::Plain, &ok("  \n"), true);
+    let empty = judge(&cfg, "demo", "--help", Mode::Plain, &ok("  \n"), true, true);
     assert_eq!(empty[0].detail, "printed nothing to stdout");
 }
 
@@ -260,5 +268,41 @@ fn an_override_is_printed_in_every_run() {
     assert!(
         out.contains("repo override: desc_max = 70 (org default 60)"),
         "{out}"
+    );
+}
+
+#[test]
+fn grouped_commands_pass_ch3_and_one_long_heading_fails() {
+    let cfg = Config::org().unwrap();
+    let mut grouped = String::from("Export:\n");
+    for i in 0..11 {
+        grouped += &format!("  e{i}  Export {i}\n");
+    }
+    grouped += "\nAdmin:\n  keygen  Make a key\n";
+    let f = judge(&cfg, "demo", "-h", Mode::Plain, &ok(&grouped), true, true);
+    assert!(f.iter().all(|x| x.rule != "CH3 ungrouped"), "{f:?}");
+    let one = grouped.replace("\nAdmin:\n", "\n");
+    let f = judge(&cfg, "demo", "-h", Mode::Plain, &ok(&one), true, true);
+    assert!(f.iter().any(|x| x.rule == "CH3 ungrouped"), "{f:?}");
+}
+
+#[test]
+fn ch2_judges_the_top_level_list_only() {
+    let cfg = Config::org().unwrap();
+    let t = format!("Commands:\n  install  {}\n", "w ".repeat(40));
+    let top = judge(&cfg, "demo", "-h", Mode::Plain, &ok(&t), true, true);
+    assert!(top.iter().any(|x| x.rule == "CH2 desc"), "{top:?}");
+    let sub = judge(&cfg, "demo shim", "-h", Mode::Plain, &ok(&t), true, false);
+    assert!(sub.iter().all(|x| x.rule != "CH2 desc"), "{sub:?}");
+}
+
+#[test]
+fn versions_in_code_spans_pass_but_ids_do_not() {
+    let t = "Options:\n  --layer <L>  Layer to export, e.g. `2026.07.0` or `v1.2`\n";
+    assert!(refs(t).is_empty(), "{:?}", refs(t));
+    let t = "Options:\n  --force  Overwrite (REQ-NODESTROY-001)\n  --json  Output (`DD-032`)\n";
+    assert_eq!(
+        refs(t),
+        vec![(2, "a requirement id"), (3, "a requirement id")]
     );
 }
