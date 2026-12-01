@@ -868,9 +868,9 @@ fn run_cli_help(f: Format, _config: Option<&Path>, _target: &[String]) -> u8 {
 /// every mode and judge it (REQ-031, `jig docs cli-help`).
 #[cfg(unix)]
 fn run_cli_help(f: Format, config: Option<&Path>, target: &[String]) -> u8 {
-    use jig::clihelp;
     use clihelp::run::{Target, UNKNOWN};
     use clihelp::{Config, Mode};
+    use jig::clihelp;
     use std::collections::BTreeSet;
 
     let org = match Config::org() {
