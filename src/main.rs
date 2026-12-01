@@ -5,7 +5,31 @@ use std::process::ExitCode;
 use clap::{Parser, Subcommand, ValueEnum};
 use serde_json::json;
 
-use jig::{caller, confined, docs, lockfiles, names, pins, verdict};
+use jig::{caller, confined, docs, lockfiles, names, pins, relnotes, verdict};
+
+/// clap 4 lists subcommands under one heading; jig groups them by hand so the
+/// list passes its own cli-help CH3 (keep each row within 60 columns).
+const HELP_TEMPLATE: &str = "\
+{about-with-newline}
+{usage-heading} {usage}
+
+Checks:
+  verdict        Judge the caller's `needs`
+  pins           Check actions and toolchains are pinned
+  caller         Check a caller workflow's shape
+  lockfiles      Check every Cargo workspace has a lock
+  names          Check no tracked file has a private name
+  confined       Judge runner confinement
+
+Fleet rules:
+  cli-help       Check a binary's -h and --help
+  release-notes  Check release notes against the shape
+
+Docs:
+  docs           List or print the embedded docs
+
+Options:
+{options}{after-help}";
 
 const EXAMPLES: &str = "\
 Examples:
@@ -13,6 +37,7 @@ Examples:
   jig verdict --self-test
   jig names --patterns .github/private-name-shapes.txt
   jig cli-help -- target/release/jig
+  jig release-notes --tag v1.2.3 notes.md
   jig docs pins";
 
 /// Exit codes: 0 check passed, 1 check failed or nothing compared, 2 could not run.
@@ -23,6 +48,7 @@ Examples:
     about = "pulseengine shared CI baseline checks",
     max_term_width = 100,
     disable_help_subcommand = true,
+    help_template = HELP_TEMPLATE,
     after_long_help = EXAMPLES
 )]
 struct Cli {
@@ -155,6 +181,22 @@ enum Cmd {
         #[arg(last = true, required = true, value_name = "BIN")]
         target: Vec<String>,
     },
+    /// Check release notes against the fleet shape.
+    ///
+    /// See `jig docs release-notes`.
+    ReleaseNotes {
+        /// The tag the notes are for.
+        #[arg(long)]
+        tag: String,
+        /// OWNER/REPO [default: $GITHUB_REPOSITORY, else the origin remote].
+        #[arg(long)]
+        repo: Option<String>,
+        /// The signing workflow file.
+        #[arg(long, default_value = "release.yml")]
+        workflow: String,
+        /// Notes file; omit to read the published release through the GitHub API.
+        file: Option<PathBuf>,
+    },
     /// List or print the embedded docs.
     Docs {
         /// Topic to print; omit to list.
@@ -229,6 +271,18 @@ fn main() -> ExitCode {
             read,
         } => run_confined(cli.format, &granted, &write, &read),
         Cmd::CliHelp { config, target } => run_cli_help(cli.format, config.as_deref(), &target),
+        Cmd::ReleaseNotes {
+            tag,
+            repo,
+            workflow,
+            file,
+        } => run_release_notes(
+            cli.format,
+            &tag,
+            repo.as_deref(),
+            &workflow,
+            file.as_deref(),
+        ),
         Cmd::Docs { topic } => run_docs(topic.as_deref()),
     };
     exit(code)
@@ -994,4 +1048,161 @@ fn run_cli_help(f: Format, config: Option<&Path>, target: &[String]) -> u8 {
         );
     }
     code
+}
+
+/// OWNER/REPO from GITHUB_REPOSITORY, else from the origin remote's URL.
+fn default_repo() -> Result<String, String> {
+    if let Ok(r) = std::env::var("GITHUB_REPOSITORY")
+        && !r.is_empty()
+    {
+        return Ok(r);
+    }
+    let out = std::process::Command::new("git")
+        .args(["remote", "get-url", "origin"])
+        .output()
+        .map_err(|e| format!("git: {e}"))?;
+    let url = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    let path = url
+        .trim_end_matches(".git")
+        .rsplit_once("github.com")
+        .map(|(_, p)| p.trim_start_matches([':', '/']).to_string())
+        .unwrap_or_default();
+    if path.split('/').count() == 2 && !path.contains(' ') {
+        Ok(path)
+    } else {
+        Err("no --repo, no GITHUB_REPOSITORY and no github.com origin remote".into())
+    }
+}
+
+/// The body of release <tag> through the GitHub API, with curl. A token from
+/// GITHUB_TOKEN or GH_TOKEN goes to curl on stdin, never on its command line.
+fn release_body(repo: &str, tag: &str) -> Result<String, String> {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+    let url = format!("https://api.github.com/repos/{repo}/releases/tags/{tag}");
+    let token = std::env::var("GITHUB_TOKEN")
+        .ok()
+        .or_else(|| std::env::var("GH_TOKEN").ok())
+        .filter(|t| !t.is_empty());
+    let mut child = Command::new("curl")
+        .args([
+            "-fsSL",
+            "--config",
+            "-",
+            "-H",
+            "Accept: application/vnd.github+json",
+            &url,
+        ])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("curl: {e}"))?;
+    {
+        let mut stdin = child.stdin.take().ok_or("curl: no stdin")?;
+        if let Some(t) = token {
+            writeln!(stdin, "header = \"Authorization: Bearer {t}\"")
+                .map_err(|e| format!("curl: {e}"))?;
+        }
+    }
+    let out = child.wait_with_output().map_err(|e| format!("curl: {e}"))?;
+    if !out.status.success() {
+        let msg = String::from_utf8_lossy(&out.stderr);
+        return Err(format!(
+            "cannot read release {tag} of {repo}: {}",
+            msg.trim()
+        ));
+    }
+    let v: serde_json::Value =
+        serde_json::from_slice(&out.stdout).map_err(|e| format!("release {tag}: {e}"))?;
+    v.get("body")
+        .and_then(|b| b.as_str())
+        .map(str::to_string)
+        .ok_or_else(|| format!("release {tag} of {repo} has no body"))
+}
+
+/// `jig release-notes --tag T [FILE]` (REQ-032, `jig docs release-notes`).
+fn run_release_notes(
+    f: Format,
+    tag: &str,
+    repo: Option<&str>,
+    workflow: &str,
+    file: Option<&Path>,
+) -> u8 {
+    let repo = match repo.map(str::to_string).map_or_else(default_repo, Ok) {
+        Ok(r) => r,
+        Err(e) => return could_not_run(f, &e),
+    };
+    let body = match file {
+        Some(p) => read(p),
+        None => release_body(&repo, tag),
+    };
+    let body = match body {
+        Ok(b) => b,
+        Err(e) => return could_not_run(f, &e),
+    };
+    let t = relnotes::Target {
+        repo: &repo,
+        workflow,
+        tag,
+    };
+    let rep = relnotes::check(&body, &t);
+    let code = if rep.failures.is_empty() { PASS } else { FAIL };
+    if f == Format::Json {
+        let j = |v: &[relnotes::Finding]| {
+            v.iter()
+                .map(|x| json!({"rule": x.rule, "line": x.line, "detail": x.detail}))
+                .collect::<Vec<_>>()
+        };
+        println!(
+            "{}",
+            json!({
+                "verdict": if code == PASS { "green" } else { "red" },
+                "repo": repo,
+                "tag": tag,
+                "workflow": workflow,
+                "failures": j(&rep.failures),
+                "warnings": j(&rep.warnings),
+            })
+        );
+    } else {
+        for x in &rep.failures {
+            println!("{}", x.render());
+        }
+        for x in &rep.warnings {
+            println!("warning: {}", x.render());
+        }
+        println!(
+            "release-notes: {repo} {tag}: {} failure(s), {} warning(s)",
+            rep.failures.len(),
+            rep.warnings.len()
+        );
+    }
+    code
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use clap::CommandFactory;
+
+    /// The grouped list in HELP_TEMPLATE is hand-written: every subcommand
+    /// must appear in it, and nothing else.
+    #[test]
+    fn help_template_lists_every_subcommand() {
+        let names: Vec<String> = Cli::command()
+            .get_subcommands()
+            .map(|c| c.get_name().to_string())
+            .collect();
+        let listed: Vec<String> = HELP_TEMPLATE
+            .lines()
+            .filter(|l| l.starts_with("  ") && !l.starts_with("   "))
+            .filter_map(|l| l.split_whitespace().next().map(str::to_string))
+            .collect();
+        let mut a = names.clone();
+        let mut b = listed.clone();
+        a.sort();
+        b.sort();
+        assert_eq!(a, b, "subcommands {names:?}, listed {listed:?}");
+    }
 }

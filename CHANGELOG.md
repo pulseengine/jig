@@ -6,6 +6,21 @@ are described in their GitHub release notes.
 
 ## Unreleased
 
+- `jig release-notes --tag <TAG> [FILE]`: judges release notes against the
+  fleet shape (kiln v0.9.1, release-execution step 5c): an opening
+  paragraph, `## Changes`, a `cosign verify-blob` command with the exact
+  `--certificate-identity` for the repository, workflow and tag and the
+  Actions issuer, `## Known limitations`, and `## Falsification statement`
+  saying "This release is wrong if" with a checkable condition. No evidence
+  table or run reference is a warning. Reads a file, or the published
+  release through the API (REQ-032, `jig docs release-notes`). Ten planted
+  controls, one per missing part plus wrong-tag, wrong-repository and
+  regexp identities. kiln v0.9.1 passes; jig's own v0.1.9 notes do not yet
+  (no Changes, Known limitations or Falsification statement); jig's
+  release.yml adopts the shape in a separate PR for the owner's review.
+- `jig --help` groups its 10 commands under Checks, Fleet rules and Docs
+  (clap 4 has one subcommand heading, so the list is hand-written; a test
+  keeps it in step with the subcommands).
 - `jig cli-help -- <BIN>`: judges a binary's `-h` and `--help`, every
   subcommand's, and an unknown flag against the fleet help rules CH1 to CH7
   (width at terminal widths 60, 80 and 120 under a pty and with COLUMNS,

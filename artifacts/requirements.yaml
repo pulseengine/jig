@@ -545,3 +545,28 @@ artifacts:
     links:
       - type: refines
         target: REQ-004
+
+  - id: REQ-032
+    type: requirement
+    title: jig release-notes judges a release body against the fleet release-note shape
+    status: draft
+    description: >
+      jig release-notes shall read a release body from a file, or the
+      published release of a tag through the GitHub API, and fail when it
+      lacks an opening paragraph before the first level-2 heading; a
+      Changes section with a list item; a cosign verify-blob command whose
+      --certificate-identity is exactly
+      https://github.com/<repo>/.github/workflows/<workflow>@refs/tags/<tag>
+      for the given repository, workflow and tag, with the GitHub Actions
+      OIDC issuer; a non-empty Known limitations section; or a Falsification
+      statement section that says "This release is wrong if" with at least
+      one checkable condition. It shall warn, without failing, when the
+      body has no evidence table or no run reference (run link, run id, or
+      a backticked command with its tool version). The shape is kiln
+      v0.9.1's, the template of release-execution step 5c (owner,
+      2026-11-28). A release job runs it on the notes file before the
+      release is created.
+    fields: {priority: should, category: functional}
+    links:
+      - type: refines
+        target: REQ-004

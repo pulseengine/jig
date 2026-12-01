@@ -342,7 +342,50 @@ In CI, after the release build (opt-in; baseline.yml cannot see the binary):
       args: -- target/release/<tool>
 ";
 
-pub const TOPICS: [(&str, &str, &str); 7] = [
+const RELEASE_NOTES: &str = "\
+jig release-notes: release notes follow the fleet shape (REQ-032)
+
+  jig release-notes --tag TAG [--repo OWNER/REPO] [--workflow release.yml]
+      [--format text|json] [FILE]
+
+FILE is the release body before publishing; without FILE jig reads release
+TAG of the repository through the GitHub API (curl; GITHUB_TOKEN or GH_TOKEN
+is passed on curl's stdin when set). --repo defaults to GITHUB_REPOSITORY,
+else the github.com origin remote. Exit 0 no failure (warnings may print),
+1 a rule failed, 2 could not judge (no file, no repo, the API refused).
+
+Failures, one line each:
+  RN1 opening        no prose before the first ## heading (a # title line,
+                     a table or a list alone is not an opening).
+  RN2 changes        no '## Changes' section with a list item.
+  RN3 identity       no `cosign verify-blob` command with
+                     --certificate-identity 'https://github.com/REPO/.github/
+                     workflows/WORKFLOW@refs/tags/TAG' and
+                     --certificate-oidc-issuer
+                     https://token.actions.githubusercontent.com, both exact
+                     (a -regexp identity does not count). The finding names
+                     the part that differs: repository, workflow or tag.
+  RN4 limitations    no '## Known limitations' section, or an empty one.
+  RN5 falsification  no '## Falsification statement' saying 'This release
+                     is wrong if' with at least one checkable condition: a
+                     command in backticks, or a number with a comparison or
+                     unit (more than 2.0 s, exit 2, over 300 MB, other than).
+
+Warnings (never fail):
+  RW1 evidence       no Markdown table.
+  RW2 run            no run link (.../actions/runs/ID), no 'run ID', and no
+                     backticked command with its tool version before the
+                     falsification statement.
+
+Headings are level 2 and match case-insensitively. In a release job, run it
+on the notes file before the release is created:
+  - uses: pulseengine/jig@<record SHA>
+    with:
+      command: release-notes
+      args: --tag ${{ github.ref_name }} --repo ${{ github.repository }} notes.md
+";
+
+pub const TOPICS: [(&str, &str, &str); 8] = [
     (
         "verdict",
         "the required / verdict decision and its self-test",
@@ -365,6 +408,11 @@ pub const TOPICS: [(&str, &str, &str); 7] = [
         "cli-help",
         "a binary's help follows the fleet rules",
         CLI_HELP,
+    ),
+    (
+        "release-notes",
+        "release notes follow the fleet shape",
+        RELEASE_NOTES,
     ),
 ];
 
