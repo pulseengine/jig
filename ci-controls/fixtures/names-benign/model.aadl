@@ -1,0 +1,5 @@
+-- N6: dotted names in AADL code are not host names.
+system implementation Fleet.internal
+  connections
+    c1: bus access net -> Router.lan;
+end Fleet.internal;

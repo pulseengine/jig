@@ -229,6 +229,19 @@ refused. Each allowed path is printed as skipped.
 Keep exact private names out of public repositories: a tracked list of them
 is itself the leak. Shape patterns that name nothing (for example
 [a-z]+-ci-[0-9]+) can be tracked.
+
+Not private (REQ-033): before matching, these spans are blanked, so a
+name beside one on the same line is still found:
+  N1 .local in a file name: a dotfile (.bazelrc.local, .env.local) or a
+     name with an extension after it (settings.local.json)
+  N2 wasm-ld symbols GOT.data.internal, GOT.func.internal, GOT.mem.internal
+  N3 Kubernetes in-cluster names, *.svc.cluster.local
+  N4 RFC 5737 documentation addresses 192.0.2.x, 198.51.100.x, 203.0.113.x
+  N5 RFC 2606 reserved names (example.com, .net, .org, *.example, *.test,
+     *.invalid) and the placeholder user example-user
+  N6 in .aadl files, dotted AADL names in code (Sensor.impl, Bus.lan);
+     comments (--) and string literals are still matched
+
 baseline.yml's pins job runs jig names with the names-patterns input (a
 tracked shapes file, or none to opt out, reported as a \"names: off\"
 warning and job summary line; empty or untracked is red) and
@@ -236,6 +249,7 @@ names-allow; exact names are not taken as an input, since GitHub prints a
 step's env values in the log before the step runs.
 
 Blind to: git history (it stops new leaks, it does not scrub old ones);
+a host name used as an AADL identifier (N6);
 names split across lines, encoded (base64, URL escapes) or compressed
 (inside an archive or image format); untracked and generated files; text
 outside the repository (issues, pull request text, release notes).

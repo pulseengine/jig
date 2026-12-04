@@ -284,6 +284,64 @@ plant = "ci-controls/names-no-patterns"
 stderr_or_stdout_matches = 'no patterns; compared nothing'
 shallow_git = true
 
+
+# rivet: verifies REQ-033
+# Not private (N1-N6, jig docs names): the fixture holds only benign spans and
+# passes; each plant adds one real-looking name beside its rule's spans,
+# which must still be found. Scanned as its own git tree.
+[[control]]
+id = "names-benign-n1"
+check = "names: jig names (not private, N1)"
+run = 'd=$(mktemp -d) && cp -R ci-controls/fixtures/names-benign/. "$d" && git -C "$d" init -q && git -C "$d" add -A && "$JIG" names "$d" --patterns ci-controls/fixtures/names-shapes.txt'
+plant = "ci-controls/names-benign-n1"
+stderr_or_stdout_matches = 'n1.md:1: matches pattern #1'
+shallow_git = true
+
+# rivet: verifies REQ-033
+[[control]]
+id = "names-benign-n2"
+check = "names: jig names (not private, N2)"
+run = 'd=$(mktemp -d) && cp -R ci-controls/fixtures/names-benign/. "$d" && git -C "$d" init -q && git -C "$d" add -A && "$JIG" names "$d" --patterns ci-controls/fixtures/names-shapes.txt'
+plant = "ci-controls/names-benign-n2"
+stderr_or_stdout_matches = 'n2.md:1: matches pattern #1'
+shallow_git = true
+
+# rivet: verifies REQ-033
+[[control]]
+id = "names-benign-n3"
+check = "names: jig names (not private, N3)"
+run = 'd=$(mktemp -d) && cp -R ci-controls/fixtures/names-benign/. "$d" && git -C "$d" init -q && git -C "$d" add -A && "$JIG" names "$d" --patterns ci-controls/fixtures/names-shapes.txt'
+plant = "ci-controls/names-benign-n3"
+stderr_or_stdout_matches = 'n3.md:1: matches pattern #1'
+shallow_git = true
+
+# rivet: verifies REQ-033
+[[control]]
+id = "names-benign-n4"
+check = "names: jig names (not private, N4)"
+run = 'd=$(mktemp -d) && cp -R ci-controls/fixtures/names-benign/. "$d" && git -C "$d" init -q && git -C "$d" add -A && "$JIG" names "$d" --patterns ci-controls/fixtures/names-shapes.txt'
+plant = "ci-controls/names-benign-n4"
+stderr_or_stdout_matches = 'n4.md:1: matches pattern #2'
+shallow_git = true
+
+# rivet: verifies REQ-033
+[[control]]
+id = "names-benign-n5"
+check = "names: jig names (not private, N5)"
+run = 'd=$(mktemp -d) && cp -R ci-controls/fixtures/names-benign/. "$d" && git -C "$d" init -q && git -C "$d" add -A && "$JIG" names "$d" --patterns ci-controls/fixtures/names-shapes.txt'
+plant = "ci-controls/names-benign-n5"
+stderr_or_stdout_matches = 'n5.md:1: matches pattern #3'
+shallow_git = true
+
+# rivet: verifies REQ-033
+[[control]]
+id = "names-benign-n6"
+check = "names: jig names (not private, N6)"
+run = 'd=$(mktemp -d) && cp -R ci-controls/fixtures/names-benign/. "$d" && git -C "$d" init -q && git -C "$d" add -A && "$JIG" names "$d" --patterns ci-controls/fixtures/names-shapes.txt'
+plant = "ci-controls/names-benign-n6"
+stderr_or_stdout_matches = 'model.aadl:4: matches pattern #1'
+shallow_git = true
+
 # rivet: verifies REQ-026
 # The baseline step's own text (ci-controls/names.sh), fed the input from
 # ci-controls/fixtures/names-input. An empty input is red (fail closed).

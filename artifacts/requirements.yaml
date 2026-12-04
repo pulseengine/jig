@@ -570,3 +570,23 @@ artifacts:
     links:
       - type: refines
         target: REQ-004
+
+  - id: REQ-033
+    type: requirement
+    title: jig names does not report values that are not private
+    status: draft
+    description: >
+      Before matching a line or a path against the caller's patterns, jig
+      names shall blank these spans: .local in a file name (a dotfile such as
+      .bazelrc.local, or a name with an extension after .local); wasm-ld's
+      GOT.data/func/mem.internal symbols; Kubernetes *.svc.cluster.local
+      names; the RFC 5737 documentation addresses; RFC 2606 reserved names
+      (example.com/net/org, *.example, *.test, *.invalid) and example-user;
+      and, in .aadl files only, dotted AADL names in code outside comments
+      and string literals. A private-looking value on the same line, outside
+      those spans, shall still be found. The list comes from the owning
+      repositories' review of the 2026-11-28 scan of every public repository.
+    fields: {priority: should, category: functional}
+    links:
+      - type: refines
+        target: REQ-026

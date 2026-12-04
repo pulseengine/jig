@@ -7,7 +7,9 @@
 //! it again.
 
 use regex::bytes::Regex;
+use std::borrow::Cow;
 use std::collections::BTreeSet;
+use std::sync::LazyLock;
 
 /// One pattern, numbered from 1 in file order (comments and blanks skipped).
 pub struct Pattern {
@@ -99,14 +101,104 @@ pub fn is_binary(bytes: &[u8]) -> bool {
     bytes.iter().take(8000).any(|b| *b == 0)
 }
 
+/// Spans that look like a private name to the usual shapes but name nothing
+/// private (see `jig docs names`, "Not private"). Each is blanked to spaces
+/// before the caller's patterns run, so a real name beside one still matches.
+static BENIGN: LazyLock<Vec<Regex>> = LazyLock::new(|| {
+    [
+        // N1: .local in a file name: a dotfile (.bazelrc.local, .env.local)
+        // or a name with an extension after it (settings.local.json).
+        r"(?:^|[\s/'`=(\x22])\.[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.local\b",
+        r"\b[A-Za-z0-9_-]+\.local\.(?:json|jsonc|toml|ya?ml|ini|conf|cfg|env|properties|xml|js|cjs|mjs|ts|sh|bazelrc|md|txt)\b",
+        // N2: wasm-ld's GOT symbols.
+        r"\bGOT\.(?:data|func|mem)\.internal\b",
+        // N3: Kubernetes in-cluster service names.
+        r"\b(?:[A-Za-z0-9-]+\.)*svc\.cluster\.local\b",
+        // N4: RFC 5737 documentation addresses.
+        r"\b(?:192\.0\.2|198\.51\.100|203\.0\.113)\.[0-9]{1,3}\b",
+        // N5: RFC 2606 reserved names, and the placeholder user example-user.
+        r"(?i)\b(?:[a-z0-9-]+\.)*(?:example\.(?:com|net|org)|[a-z0-9-]+\.(?:example|test|invalid))\b",
+        r"\bexample-user\b",
+    ]
+    .iter()
+    .map(|s| Regex::new(s).unwrap())
+    .collect()
+});
+
+/// N6: an AADL dotted name (Sensor.impl, Pkg.internal) in AADL code, outside
+/// comments (`--`) and string literals, in a .aadl file.
+static AADL_DOTTED: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"\b[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+\b").unwrap());
+
+fn blank(out: &mut [u8], re: &Regex, from: usize, to: usize) {
+    let spans: Vec<(usize, usize)> = re
+        .find_iter(&out[from..to])
+        .map(|m| (from + m.start(), from + m.end()))
+        .collect();
+    for (s, e) in spans {
+        out[s..e].fill(b' ');
+    }
+}
+
+/// The line with every benign span blanked (see [`BENIGN`]). `path` decides
+/// the file-type rules (AADL).
+pub fn mask<'a>(path: &str, line: &'a [u8]) -> Cow<'a, [u8]> {
+    let aadl = path.to_ascii_lowercase().ends_with(".aadl");
+    if !aadl && !BENIGN.iter().any(|re| re.is_match(line)) {
+        return Cow::Borrowed(line);
+    }
+    let mut out = line.to_vec();
+    for re in BENIGN.iter() {
+        blank(&mut out, re, 0, line.len());
+    }
+    if aadl {
+        // Code segments only: stop at a comment, skip string literals.
+        let mut seg = 0;
+        let mut i = 0;
+        let mut code_end = line.len();
+        let mut in_str = false;
+        while i < line.len() {
+            match line[i] {
+                b'"' if in_str => {
+                    in_str = false;
+                    seg = i + 1;
+                }
+                b'"' => {
+                    blank(&mut out, &AADL_DOTTED, seg, i);
+                    in_str = true;
+                }
+                b'-' if !in_str && line.get(i + 1) == Some(&b'-') => {
+                    code_end = i;
+                    break;
+                }
+                _ => {}
+            }
+            i += 1;
+        }
+        if !in_str && seg < code_end {
+            blank(&mut out, &AADL_DOTTED, seg, code_end);
+        }
+    }
+    Cow::Owned(out)
+}
+
 /// Scan one file's bytes line by line (split on `\n`). The patterns match
 /// bytes, so a file that is not UTF-8 or holds a NUL is scanned like any
 /// other: skipping it would let one NUL byte hide a name.
 pub fn scan_file(path: &str, bytes: &[u8], patterns: &[Pattern]) -> Vec<Finding> {
+    scan_file_as(path, path, bytes, patterns)
+}
+
+/// [`scan_file`], with `real` the tracked path (for the file-type rules) and
+/// `shown` the label printed in findings.
+pub fn scan_file_as(shown: &str, real: &str, bytes: &[u8], patterns: &[Pattern]) -> Vec<Finding> {
+    let path = shown;
     let mut out = Vec::new();
     for (n, line) in bytes.split(|b| *b == b'\n').enumerate() {
         // A CRLF line is matched without its \r, so `$` anchors as in LF.
         let line = line.strip_suffix(b"\r").unwrap_or(line);
+        let masked = mask(real, line);
+        let line: &[u8] = &masked;
         for p in patterns {
             if p.re.is_match(line) {
                 out.push(Finding {
@@ -124,13 +216,20 @@ pub fn scan_file(path: &str, bytes: &[u8], patterns: &[Pattern]) -> Vec<Finding>
 /// each dot-separated piece or dot-ended prefix of one, so an anchored pattern
 /// (`^host-[0-9]+$`) still finds `docs/host-7.md`.
 pub fn path_matches(path: &str, p: &Pattern) -> bool {
-    p.re.is_match(path.as_bytes())
-        || path.split('/').any(|c| {
+    // Benign spans (a .bazelrc.local file name) are blanked first, per
+    // component, so they do not match through the pieces either.
+    let masked: Vec<String> = path
+        .split('/')
+        .map(|c| String::from_utf8_lossy(&mask(path, c.as_bytes())).into_owned())
+        .collect();
+    let whole = masked.join("/");
+    p.re.is_match(whole.as_bytes())
+        || masked.iter().any(|c| {
             // The component, each dot-separated piece of it, and each prefix
             // that ends before a dot: host-7.tar.gz tries host-7.tar.gz,
             // host-7, tar, gz, host-7 and host-7.tar.
             let dots = c.match_indices('.').map(|(i, _)| &c[..i]);
-            std::iter::once(c)
+            std::iter::once(c.as_str())
                 .chain(c.split('.'))
                 .chain(dots)
                 .any(|s| p.re.is_match(s.as_bytes()))
@@ -179,7 +278,8 @@ pub fn check(
             rep.binary += 1;
         }
         rep.scanned += 1;
-        rep.findings.extend(scan_file(&shown, &bytes, patterns));
+        rep.findings
+            .extend(scan_file_as(&shown, path, &bytes, patterns));
     }
     rep
 }
