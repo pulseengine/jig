@@ -231,9 +231,10 @@ is itself the leak. Shape patterns that name nothing (for example
 [a-z]+-ci-[0-9]+) can be tracked.
 
 Not private (REQ-033): before matching, these spans are blanked, so a
-name beside one on the same line is still found:
+name beside one on the same line is still found. A span ends where the
+name ends: nas.example.lan is not under .example.
   N1 .local in a file name: a dotfile (.bazelrc.local, .env.local) or a
-     name with an extension after it (settings.local.json)
+     config file name (settings.local.json; not .md or .txt)
   N2 wasm-ld symbols GOT.data.internal, GOT.func.internal, GOT.mem.internal
   N3 Kubernetes in-cluster names, *.svc.cluster.local
   N4 RFC 5737 documentation addresses 192.0.2.x, 198.51.100.x, 203.0.113.x
@@ -249,7 +250,8 @@ names-allow; exact names are not taken as an input, since GitHub prints a
 step's env values in the log before the step runs.
 
 Blind to: git history (it stops new leaks, it does not scrub old ones);
-a host name used as an AADL identifier (N6);
+a host name used as an AADL identifier (N6) or as the stem of a config
+file name (N1);
 names split across lines, encoded (base64, URL escapes) or compressed
 (inside an archive or image format); untracked and generated files; text
 outside the repository (issues, pull request text, release notes).

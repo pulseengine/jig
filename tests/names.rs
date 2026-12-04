@@ -452,3 +452,33 @@ fn a_dotfile_named_local_is_not_a_path_finding() {
     assert_eq!(r.findings.len(), 1, "{:?}", r.findings);
     assert_eq!(r.findings[0].file, "<tracked path 3>");
 }
+
+#[test]
+fn a_benign_span_cannot_end_inside_a_longer_name() {
+    for (path, line, want) in [
+        // Not under .example or .test: the name ends in .lan. Pattern #5 (the
+        // shapes' own .example pattern) matches either way.
+        ("docs/a.md", "ssh nas.example.lan", vec![1, 5]),
+        ("docs/a.md", "ssh build-7.test.corp.lan", vec![1, 5]),
+        ("docs/a.md", "GOT.data.internal.lab.lan", vec![1]),
+        ("docs/a.md", "x.svc.cluster.local.lab.lan", vec![1]),
+        // A documentation address inside a longer dotted run is not blanked, so
+        // the shapes' own documentation pattern #4 still sees it.
+        ("docs/a.md", "10.203.0.113.4 and 192.168.203.0", vec![2, 4]),
+        // A documentation file named after a .local host is not a config file.
+        ("docs/a.md", "see build-host-7.local.md", vec![1]),
+        // A sentence-ending dot still ends the name.
+        ("docs/a.md", "Use www.example.com.", vec![]),
+    ] {
+        assert_eq!(hits(path, line), want, "{path}: {line}");
+    }
+}
+
+#[test]
+fn the_aadl_rule_never_hides_a_path() {
+    let p = parse_patterns(SHAPES).unwrap();
+    let tracked = set(&["model/nas.lan.aadl", "model/fleet.aadl"]);
+    let r = check(&tracked, &p, &[], &|_| Some(b"system Fleet\n".to_vec()));
+    assert_eq!(r.findings.len(), 1, "{:?}", r.findings);
+    assert_eq!(r.findings[0].line, 0);
+}

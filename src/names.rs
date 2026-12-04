@@ -105,20 +105,24 @@ pub fn is_binary(bytes: &[u8]) -> bool {
 /// private (see `jig docs names`, "Not private"). Each is blanked to spaces
 /// before the caller's patterns run, so a real name beside one still matches.
 static BENIGN: LazyLock<Vec<Regex>> = LazyLock::new(|| {
+    // A benign name must end where the host name ends: `x.example.lan` is
+    // not under .example, so the span may not stop before `.lan`.
+    const END: &str = r"(?:$|[^A-Za-z0-9.-]|\.(?:$|[^A-Za-z0-9-]))";
     [
         // N1: .local in a file name: a dotfile (.bazelrc.local, .env.local)
-        // or a name with an extension after it (settings.local.json).
-        r"(?:^|[\s/'`=(\x22])\.[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.local\b",
-        r"\b[A-Za-z0-9_-]+\.local\.(?:json|jsonc|toml|ya?ml|ini|conf|cfg|env|properties|xml|js|cjs|mjs|ts|sh|bazelrc|md|txt)\b",
+        // or a config file name with an extension after it
+        // (settings.local.json). Documentation extensions are not exempt.
+        format!(r"(?:^|[\s/'`=(\x22])\.[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.local{END}"),
+        r"\b[A-Za-z0-9_-]+\.local\.(?:json|jsonc|toml|ya?ml|ini|conf|cfg|env|properties|xml|js|cjs|mjs|ts)\b".to_string(),
         // N2: wasm-ld's GOT symbols.
-        r"\bGOT\.(?:data|func|mem)\.internal\b",
+        format!(r"\bGOT\.(?:data|func|mem)\.internal{END}"),
         // N3: Kubernetes in-cluster service names.
-        r"\b(?:[A-Za-z0-9-]+\.)*svc\.cluster\.local\b",
-        // N4: RFC 5737 documentation addresses.
-        r"\b(?:192\.0\.2|198\.51\.100|203\.0\.113)\.[0-9]{1,3}\b",
+        format!(r"\b(?:[A-Za-z0-9-]+\.)*svc\.cluster\.local{END}"),
+        // N4: RFC 5737 documentation addresses, not inside a longer address.
+        r"(?:^|[^0-9.])(?:192\.0\.2|198\.51\.100|203\.0\.113)\.[0-9]{1,3}(?:$|[^0-9.]|\.(?:$|[^0-9]))".to_string(),
         // N5: RFC 2606 reserved names, and the placeholder user example-user.
-        r"(?i)\b(?:[a-z0-9-]+\.)*(?:example\.(?:com|net|org)|[a-z0-9-]+\.(?:example|test|invalid))\b",
-        r"\bexample-user\b",
+        format!(r"(?i)\b(?:[a-z0-9-]+\.)*(?:example\.(?:com|net|org)|[a-z0-9-]+\.(?:example|test|invalid)){END}"),
+        r"\bexample-user\b".to_string(),
     ]
     .iter()
     .map(|s| Regex::new(s).unwrap())
@@ -143,7 +147,10 @@ fn blank(out: &mut [u8], re: &Regex, from: usize, to: usize) {
 /// The line with every benign span blanked (see [`BENIGN`]). `path` decides
 /// the file-type rules (AADL).
 pub fn mask<'a>(path: &str, line: &'a [u8]) -> Cow<'a, [u8]> {
-    let aadl = path.to_ascii_lowercase().ends_with(".aadl");
+    mask_with(line, path.to_ascii_lowercase().ends_with(".aadl"))
+}
+
+fn mask_with(line: &[u8], aadl: bool) -> Cow<'_, [u8]> {
     if !aadl && !BENIGN.iter().any(|re| re.is_match(line)) {
         return Cow::Borrowed(line);
     }
@@ -217,10 +224,11 @@ pub fn scan_file_as(shown: &str, real: &str, bytes: &[u8], patterns: &[Pattern])
 /// (`^host-[0-9]+$`) still finds `docs/host-7.md`.
 pub fn path_matches(path: &str, p: &Pattern) -> bool {
     // Benign spans (a .bazelrc.local file name) are blanked first, per
-    // component, so they do not match through the pieces either.
+    // component, so they do not match through the pieces either. The AADL
+    // rule is for code lines, never for path names.
     let masked: Vec<String> = path
         .split('/')
-        .map(|c| String::from_utf8_lossy(&mask(path, c.as_bytes())).into_owned())
+        .map(|c| String::from_utf8_lossy(&mask_with(c.as_bytes(), false)).into_owned())
         .collect();
     let whole = masked.join("/");
     p.re.is_match(whole.as_bytes())

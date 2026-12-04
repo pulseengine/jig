@@ -9,7 +9,8 @@ are described in their GitHub release notes.
 - `jig names` no longer reports values that are not private (REQ-033):
   `.local` in a file name, wasm-ld `GOT.*.internal`, `*.svc.cluster.local`,
   RFC 5737 addresses, RFC 2606 names and `example-user`, and dotted AADL
-  names in `.aadl` code. Each span is blanked before matching, so a
+  names in `.aadl` code. A span ends where the name ends (`nas.example.lan`
+  still matches). Each span is blanked before matching, so a
   private-looking name on the same line still matches (controls
   names-benign-n1..n6). On relay's 7 shapes across the local checkouts, 105
   findings in 10 repositories dropped, all of these kinds.
