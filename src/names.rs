@@ -112,16 +112,16 @@ static BENIGN: LazyLock<Vec<Regex>> = LazyLock::new(|| {
         // N1: .local in a file name: a dotfile (.bazelrc.local, .env.local)
         // or a config file name with an extension after it
         // (settings.local.json). Documentation extensions are not exempt.
-        format!(r"(?:^|[\s/'`=(\x22])\.[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.local{END}"),
-        r"\b[A-Za-z0-9_-]+\.local\.(?:json|jsonc|toml|ya?ml|ini|conf|cfg|env|properties|xml|js|cjs|mjs|ts)\b".to_string(),
+        format!(r"(?:^|[\s/'`=(\x22])(?P<n>\.[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.local){END}"),
+        format!(r"(?P<n>\b[A-Za-z0-9_-]+\.local\.(?:json|jsonc|toml|ya?ml|ini|conf|cfg|env|properties|xml|js|cjs|mjs|ts)){END}"),
         // N2: wasm-ld's GOT symbols.
-        format!(r"\bGOT\.(?:data|func|mem)\.internal{END}"),
+        format!(r"(?P<n>\bGOT\.(?:data|func|mem)\.internal){END}"),
         // N3: Kubernetes in-cluster service names.
-        format!(r"\b(?:[A-Za-z0-9-]+\.)*svc\.cluster\.local{END}"),
+        format!(r"(?P<n>\b(?:[A-Za-z0-9-]+\.)*svc\.cluster\.local){END}"),
         // N4: RFC 5737 documentation addresses, not inside a longer address.
-        r"(?:^|[^0-9.])(?:192\.0\.2|198\.51\.100|203\.0\.113)\.[0-9]{1,3}(?:$|[^0-9.]|\.(?:$|[^0-9]))".to_string(),
+        r"(?:^|[^A-Za-z0-9.-])(?P<n>(?:192\.0\.2|198\.51\.100|203\.0\.113)\.[0-9]{1,3})(?:$|[^A-Za-z0-9.-]|\.(?:$|[^A-Za-z0-9-]))".to_string(),
         // N5: RFC 2606 reserved names, and the placeholder user example-user.
-        format!(r"(?i)\b(?:[a-z0-9-]+\.)*(?:example\.(?:com|net|org)|[a-z0-9-]+\.(?:example|test|invalid)){END}"),
+        format!(r"(?i)(?P<n>\b(?:[a-z0-9-]+\.)*(?:example\.(?:com|net|org)|[a-z0-9-]+\.(?:example|test|invalid))){END}"),
         r"\bexample-user\b".to_string(),
     ]
     .iter()
@@ -134,11 +134,22 @@ static BENIGN: LazyLock<Vec<Regex>> = LazyLock::new(|| {
 static AADL_DOTTED: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\b[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+\b").unwrap());
 
+/// Blank each match of `re` that starts in `from..to`. Only the group named
+/// `n` is blanked when the pattern has one: the characters around it that the
+/// pattern checks stay, and the next search starts right after the name, so
+/// two names separated by one space are both found.
 fn blank(out: &mut [u8], re: &Regex, from: usize, to: usize) {
-    let spans: Vec<(usize, usize)> = re
-        .find_iter(&out[from..to])
-        .map(|m| (from + m.start(), from + m.end()))
-        .collect();
+    let hay = out[..to].to_vec();
+    let mut spans = Vec::new();
+    let mut pos = from;
+    while pos <= to {
+        let Some(c) = re.captures_at(&hay, pos) else {
+            break;
+        };
+        let m = c.name("n").unwrap_or_else(|| c.get(0).unwrap());
+        spans.push((m.start(), m.end()));
+        pos = if m.end() > pos { m.end() } else { pos + 1 };
+    }
     for (s, e) in spans {
         out[s..e].fill(b' ');
     }

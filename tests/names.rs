@@ -467,6 +467,15 @@ fn a_benign_span_cannot_end_inside_a_longer_name() {
         ("docs/a.md", "10.203.0.113.4 and 192.168.203.0", vec![2, 4]),
         // A documentation file named after a .local host is not a config file.
         ("docs/a.md", "see build-host-7.local.md", vec![1]),
+        // Only the benign name is blanked, never a character next to it.
+        ("docs/a.md", "192.0.2.5x.lan", vec![1]),
+        ("docs/a.md", "app.local.yaml.nas.lan", vec![1]),
+        // Two benign names one space apart are both blanked.
+        (
+            "docs/a.md",
+            "192.0.2.1 192.0.2.2 www.example.com api.example",
+            vec![],
+        ),
         // A sentence-ending dot still ends the name.
         ("docs/a.md", "Use www.example.com.", vec![]),
     ] {
