@@ -1,4 +1,5 @@
 // rivet: verifies REQ-026
+// rivet: verifies REQ-033
 //! jig names: the private-name guard. The judgement is tested on the library;
 //! the no-echo property is tested on the binary in a real git work tree.
 //! The names below are synthetic; the pattern used for jig's own controls
@@ -340,4 +341,153 @@ fn the_index_is_scanned_not_the_work_tree() {
     assert_eq!(code, 1, "{out}");
     assert!(out.contains("staged.md:1: matches pattern #1"), "{out}");
     assert!(!out.contains("b.md:"), "{out}");
+}
+
+// Not private (N1-N6): each benign span is blanked before matching, and a
+// real-looking name on the same line still matches. Shapes as callers use them.
+const SHAPES: &str = "(?i)\\b[a-z0-9][a-z0-9-]*\\.(local|lan|internal|home\\.arpa)\\b\n\
+\\b192\\.168\\.[0-9]{1,3}\\.[0-9]{1,3}\\b\n\
+/home/[a-z][a-z0-9_.-]*/\n\
+\\b(192\\.0\\.2|198\\.51\\.100|203\\.0\\.113)\\.[0-9]{1,3}\\b\n\
+(?i)\\b[a-z0-9-]+\\.(example|test)\\b\n";
+
+fn hits(path: &str, line: &str) -> Vec<usize> {
+    let p = parse_patterns(SHAPES).unwrap();
+    jig::names::scan_file(path, line.as_bytes(), &p)
+        .iter()
+        .map(|f| f.pattern)
+        .collect()
+}
+
+#[test]
+fn benign_spans_do_not_match() {
+    for (path, line) in [
+        (
+            "README.md",
+            "copy .bazelrc.local and .env.local, then edit settings.local.json",
+        ),
+        (
+            "build.log",
+            "wasm-ld: undefined symbol GOT.data.internal and GOT.func.internal",
+        ),
+        (
+            "deploy.yaml",
+            "url: http://api.default.svc.cluster.local:8080",
+        ),
+        (
+            "docs/net.md",
+            "use 192.0.2.10, 198.51.100.7 or 203.0.113.250 in examples",
+        ),
+        (
+            "docs/net.md",
+            "see https://www.example.com and api.example or ci.test",
+        ),
+        ("docs/home.md", "cd /home/example-user/src"),
+        (
+            "model/fleet.aadl",
+            "  bus access net -> Router.lan; -- model only",
+        ),
+        ("model/fleet.aadl", "system implementation Fleet.internal"),
+    ] {
+        assert_eq!(hits(path, line), Vec::<usize>::new(), "{path}: {line}");
+    }
+}
+
+#[test]
+fn a_real_name_beside_a_benign_span_still_matches() {
+    for (path, line, want) in [
+        (
+            "README.md",
+            "copy .bazelrc.local to build-host-7.local",
+            vec![1],
+        ),
+        (
+            "build.log",
+            "GOT.func.internal resolved on nas-3.internal",
+            vec![1],
+        ),
+        (
+            "deploy.yaml",
+            "api.default.svc.cluster.local via gw-1.lan",
+            vec![1],
+        ),
+        (
+            "docs/net.md",
+            "192.0.2.10 is an example; ours is 192.168.4.20",
+            vec![2],
+        ),
+        (
+            "docs/net.md",
+            "www.example.com mirrors pi-4.home.arpa",
+            vec![1],
+        ),
+        (
+            "docs/home.md",
+            "/home/example-user/ and /home/ci-builder/",
+            vec![3],
+        ),
+        // AADL: comments and strings are not code, so a name there still matches.
+        (
+            "model/fleet.aadl",
+            "  bus access net -> Router.lan; -- runs on lab-2.lan",
+            vec![1],
+        ),
+        ("model/fleet.aadl", "  Host => \"lab-2.lan\";", vec![1]),
+        // The AADL rule holds in .aadl files only.
+        ("docs/fleet.md", "Router.lan", vec![1]),
+    ] {
+        assert_eq!(hits(path, line), want, "{path}: {line}");
+    }
+}
+
+#[test]
+fn a_dotfile_named_local_is_not_a_path_finding() {
+    let p = parse_patterns(SHAPES).unwrap();
+    let tracked = set(&[
+        ".bazelrc.local",
+        "conf/app.local.yaml",
+        "hosts/nas-3.lan.md",
+    ]);
+    let r = check(&tracked, &p, &[], &|_| Some(b"x\n".to_vec()));
+    assert_eq!(r.findings.len(), 1, "{:?}", r.findings);
+    assert_eq!(r.findings[0].file, "<tracked path 3>");
+}
+
+#[test]
+fn a_benign_span_cannot_end_inside_a_longer_name() {
+    for (path, line, want) in [
+        // Not under .example or .test: the name ends in .lan. Pattern #5 (the
+        // shapes' own .example pattern) matches either way.
+        ("docs/a.md", "ssh nas.example.lan", vec![1, 5]),
+        ("docs/a.md", "ssh build-7.test.corp.lan", vec![1, 5]),
+        ("docs/a.md", "GOT.data.internal.lab.lan", vec![1]),
+        ("docs/a.md", "x.svc.cluster.local.lab.lan", vec![1]),
+        // A documentation address inside a longer dotted run is not blanked, so
+        // the shapes' own documentation pattern #4 still sees it.
+        ("docs/a.md", "10.203.0.113.4 and 192.168.203.0", vec![2, 4]),
+        // A documentation file named after a .local host is not a config file.
+        ("docs/a.md", "see build-host-7.local.md", vec![1]),
+        // Only the benign name is blanked, never a character next to it.
+        ("docs/a.md", "192.0.2.5x.lan", vec![1]),
+        ("docs/a.md", "app.local.yaml.nas.lan", vec![1]),
+        // Two benign names one space apart are both blanked.
+        (
+            "docs/a.md",
+            "192.0.2.1 192.0.2.2 www.example.com api.example",
+            vec![],
+        ),
+        // A sentence-ending dot still ends the name.
+        ("docs/a.md", "Use www.example.com.", vec![]),
+    ] {
+        assert_eq!(hits(path, line), want, "{path}: {line}");
+    }
+}
+
+#[test]
+fn the_aadl_rule_never_hides_a_path() {
+    let p = parse_patterns(SHAPES).unwrap();
+    let tracked = set(&["model/nas.lan.aadl", "model/fleet.aadl"]);
+    let r = check(&tracked, &p, &[], &|_| Some(b"system Fleet\n".to_vec()));
+    assert_eq!(r.findings.len(), 1, "{:?}", r.findings);
+    assert_eq!(r.findings[0].line, 0);
 }
