@@ -4,15 +4,20 @@ jig is below 1.0 (REQ-020). Callers pin the record commit that follows each
 signed tag, never the tag commit (docs/releasing.md). Releases before v0.1.6
 are described in their GitHub release notes.
 
-## Unreleased
+## v0.1.10 (2026-12-05)
 
+- README rewritten as a front page: what jig is, why, a quick start that
+  downloads and verifies the signed release, status, and links. The caller
+  guide and check list moved to `docs/adopting.md` unchanged.
+  `docs/replays/` holds jig 0.1.9 run on fresh clones of relay, gale and
+  pulseengine.eu, output unedited.
 - `jig names` no longer reports values that are not private (REQ-033):
   `.local` in a file name, wasm-ld `GOT.*.internal`, `*.svc.cluster.local`,
   RFC 5737 addresses, RFC 2606 names and `example-user`, and dotted AADL
   names in `.aadl` code. A span ends where the name ends (`nas.example.lan`
   still matches). Each span is blanked before matching, so a
   private-looking name on the same line still matches (controls
-  names-benign-n1..n6). On relay's 7 shapes across 34 local checkouts (jig excluded),
+  names-benign-n1..n6). On relay's 7 shapes across 30 local checkouts (jig excluded),
   48 findings in 10 repositories dropped, all of these kinds.
 - release.yml: the release body is `docs/release-notes/<tag>.md`, written in
   the version bump PR, and the tag run checks it with `jig release-notes`

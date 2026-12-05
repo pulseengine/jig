@@ -541,6 +541,7 @@ artifacts:
       can be turned off and no finding exempted. A binary that does not
       start, a call over 10 s or a bad config is exit 2. jig runs it on its
       own binary in CI; callers opt in through the composite action.
+    release: v0.1.10
     fields: {priority: should, category: functional}
     links:
       - type: refines
@@ -566,6 +567,7 @@ artifacts:
       v0.9.1's, the template of release-execution step 5c (owner,
       2026-11-28). A release job runs it on the notes file before the
       release is created.
+    release: v0.1.10
     fields: {priority: should, category: functional}
     links:
       - type: refines
@@ -587,6 +589,7 @@ artifacts:
       private-looking value on the same line, outside those spans, shall
       still be found. The list comes from the owning
       repositories' review of the 2026-11-28 scan of every public repository.
+    release: v0.1.10
     fields: {priority: should, category: functional}
     links:
       - type: refines
