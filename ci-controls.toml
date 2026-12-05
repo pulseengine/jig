@@ -342,6 +342,28 @@ plant = "ci-controls/names-benign-n6"
 stderr_or_stdout_matches = 'model.aadl:4: matches pattern #1'
 shallow_git = true
 
+# rivet: verifies REQ-034
+# Given files, read from disk with no git step: the benign fixture passes
+# (the masks hold in this mode too), the planted name beside its spans is
+# found, and never printed.
+[[control]]
+id = "names-files-planted"
+check = "names: jig names --files"
+run = 'out=$("$JIG" names --patterns ci-controls/fixtures/names-shapes.txt --files ci-controls/fixtures/names-benign/n1.md ci-controls/fixtures/names-benign/n3.md ci-controls/fixtures/names-benign/model.aadl); rc=$?; printf "%s\n" "$out"; case "$out" in *build-7.local*) echo "jig printed the planted name"; exit 0;; esac; exit $rc'
+plant = "ci-controls/names-benign-n1"
+stderr_or_stdout_matches = 'ci-controls/fixtures/names-benign/n1.md:1: matches pattern #1'
+shallow_git = true
+
+# rivet: verifies REQ-034
+# Standard input: the same, as one file named <stdin>.
+[[control]]
+id = "names-stdin-planted"
+check = "names: jig names --stdin"
+run = 'out=$("$JIG" names --patterns ci-controls/fixtures/names-shapes.txt --stdin < ci-controls/fixtures/names-benign/n2.md); rc=$?; printf "%s\n" "$out"; case "$out" in *nas-3.internal*) echo "jig printed the planted name"; exit 0;; esac; exit $rc'
+plant = "ci-controls/names-benign-n2"
+stderr_or_stdout_matches = '<stdin>:1: matches pattern #1'
+shallow_git = true
+
 # rivet: verifies REQ-026
 # The baseline step's own text (ci-controls/names.sh), fed the input from
 # ci-controls/fixtures/names-input. An empty input is red (fail closed).

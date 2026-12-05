@@ -594,3 +594,21 @@ artifacts:
     links:
       - type: refines
         target: REQ-026
+
+  - id: REQ-034
+    type: requirement
+    title: jig names checks given files or standard input as well as the git index
+    status: draft
+    description: >
+      jig names shall accept, instead of a git work tree, a list of files read
+      from disk (--files) or the text on standard input (--stdin, shown as
+      <stdin>), and judge them with the same patterns, allow file, masking,
+      path matching, report lines, JSON fields and exit codes as the index
+      mode. A given path that is a directory, does not exist, cannot be read
+      or is not UTF-8 shall stop the check (could not run). The mode needs no
+      git, so the wasm component can check pasted text in a browser
+      (owner decision, 2026-12-05, jig#53).
+    fields: {priority: should, category: functional}
+    links:
+      - type: refines
+        target: REQ-026

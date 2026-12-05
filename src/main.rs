@@ -144,8 +144,14 @@ enum Cmd {
     /// See `jig docs names`.
     Names {
         /// Repository root (a git work tree).
-        #[arg(default_value = ".")]
+        #[arg(default_value = ".", conflicts_with_all = ["files", "stdin"])]
         dir: PathBuf,
+        /// Check these files as they are on disk, not the git index.
+        #[arg(long, num_args = 1.., value_name = "FILE", conflicts_with = "stdin")]
+        files: Vec<PathBuf>,
+        /// Check the text on standard input, shown as <stdin>.
+        #[arg(long)]
+        stdin: bool,
         /// Patterns file: one regex per line, `#` comments.
         #[arg(long)]
         patterns: PathBuf,
@@ -262,9 +268,20 @@ fn main() -> ExitCode {
         Cmd::Lockfiles { dir, census } => run_lockfiles(cli.format, &dir, census.as_deref()),
         Cmd::Names {
             dir,
+            files,
+            stdin,
             patterns,
             allow,
-        } => run_names(cli.format, &dir, &patterns, allow.as_deref()),
+        } => {
+            let src = if stdin {
+                NamesSource::Stdin
+            } else if !files.is_empty() {
+                NamesSource::Files(&files)
+            } else {
+                NamesSource::Index(&dir)
+            };
+            run_names(cli.format, src, &patterns, allow.as_deref())
+        }
         Cmd::Confined {
             granted,
             write,
@@ -669,10 +686,21 @@ fn tracked_raw(top: &Path) -> Result<Vec<Vec<u8>>, String> {
         .collect())
 }
 
-fn run_names(f: Format, dir: &Path, patterns: &Path, allow: Option<&Path>) -> u8 {
-    let top = match fs::canonicalize(dir) {
-        Ok(p) => p,
-        Err(e) => return could_not_run(f, &format!("{}: {e}", dir.display())),
+/// Where `jig names` reads from: the git index (default), files on disk, or
+/// standard input (REQ-034).
+enum NamesSource<'a> {
+    Index(&'a Path),
+    Files(&'a [PathBuf]),
+    Stdin,
+}
+
+fn run_names(f: Format, src: NamesSource, patterns: &Path, allow: Option<&Path>) -> u8 {
+    let top = match src {
+        NamesSource::Index(dir) => match fs::canonicalize(dir) {
+            Ok(p) => Some(p),
+            Err(e) => return could_not_run(f, &format!("{}: {e}", dir.display())),
+        },
+        _ => None,
     };
     let pats = match read(patterns).and_then(|t| names::parse_patterns(&t)) {
         Ok(p) => p,
@@ -693,12 +721,59 @@ fn run_names(f: Format, dir: &Path, patterns: &Path, allow: Option<&Path>) -> u8
         }
         return FAIL;
     }
+    match src {
+        NamesSource::Index(_) => run_names_index(f, &top.unwrap(), &pats, &allow),
+        NamesSource::Files(files) => run_names_given(f, files, &pats, &allow),
+        NamesSource::Stdin => {
+            let mut text = Vec::new();
+            if let Err(e) = std::io::Read::read_to_end(&mut std::io::stdin(), &mut text) {
+                return could_not_run(f, &format!("<stdin>: {e}"));
+            }
+            let tracked = std::collections::BTreeSet::from(["<stdin>".to_string()]);
+            let rep = names::check(&tracked, &pats, &allow, &|_| Some(text.clone()));
+            names_report(f, &rep, pats.len())
+        }
+    }
+}
+
+/// `--files`: each path as given, read from disk. A path that is not UTF-8,
+/// a directory or a file that cannot be read stops the check (exit 2).
+fn run_names_given(f: Format, files: &[PathBuf], pats: &[names::Pattern], allow: &[String]) -> u8 {
+    let mut tracked = std::collections::BTreeSet::new();
+    for (i, p) in files.iter().enumerate() {
+        let Some(s) = p.to_str() else {
+            let msg = format!(
+                "given path {} is not UTF-8; jig names cannot judge it",
+                i + 1
+            );
+            return could_not_run(f, &msg);
+        };
+        tracked.insert(s.to_string());
+    }
+    let mut data = std::collections::HashMap::new();
+    for (i, s) in tracked.iter().enumerate() {
+        let shown = names::label(s, i + 1, pats);
+        if Path::new(s).is_dir() {
+            return could_not_run(f, &format!("{shown}: is a directory; give files"));
+        }
+        match fs::read(s) {
+            Ok(b) => {
+                data.insert(s.clone(), b);
+            }
+            Err(e) => return could_not_run(f, &format!("{shown}: {e}")),
+        }
+    }
+    let rep = names::check(&tracked, pats, allow, &|r| data.get(r).cloned());
+    names_report(f, &rep, pats.len())
+}
+
+fn run_names_index(f: Format, top: &Path, pats: &[names::Pattern], allow: &[String]) -> u8 {
     // What a commit of this tree publishes is the index, so contents come from
     // the index blobs (git ls-files --stage, git cat-file --batch), not the
     // work tree: a filter or working-tree-encoding cannot make the scanned
     // bytes differ from the published ones, and a symlink's blob is its
     // target text. A path that is not UTF-8 is refused rather than skipped.
-    let staged = match staged_blobs(&top) {
+    let staged = match staged_blobs(top) {
         Ok(s) => s,
         Err(e) => return could_not_run(f, &e),
     };
@@ -718,7 +793,7 @@ fn run_names(f: Format, dir: &Path, patterns: &Path, allow: Option<&Path>) -> u8
         objects.entry(path.clone()).or_insert(obj);
         tracked.insert(path);
     }
-    let mut batch = match BlobReader::start(&top) {
+    let mut batch = match BlobReader::start(top) {
         Ok(b) => b,
         Err(e) => return could_not_run(f, &e),
     };
@@ -730,7 +805,7 @@ fn run_names(f: Format, dir: &Path, patterns: &Path, allow: Option<&Path>) -> u8
             Ok(b) => Some(b),
             Err(e) => {
                 let n = tracked.iter().position(|t| t == rel).map_or(0, |i| i + 1);
-                let shown = names::label(rel, n, &pats);
+                let shown = names::label(rel, n, pats);
                 unreadable
                     .borrow_mut()
                     .get_or_insert(format!("{shown}: {e}"));
@@ -738,10 +813,15 @@ fn run_names(f: Format, dir: &Path, patterns: &Path, allow: Option<&Path>) -> u8
             }
         }
     };
-    let rep = names::check(&tracked, &pats, &allow, &read_file);
+    let rep = names::check(&tracked, pats, allow, &read_file);
     if let Some(e) = unreadable.into_inner() {
         return could_not_run(f, &e);
     }
+    names_report(f, &rep, pats.len())
+}
+
+/// The verdict and the report, the same for every source.
+fn names_report(f: Format, rep: &names::Report, patterns: usize) -> u8 {
     let code = if rep.findings.is_empty() { PASS } else { FAIL };
     if f == Format::Json {
         let findings: Vec<_> = rep
@@ -776,7 +856,7 @@ fn run_names(f: Format, dir: &Path, patterns: &Path, allow: Option<&Path>) -> u8
             rep.binary,
             rep.allowed.len(),
             rep.findings.len(),
-            pats.len()
+            patterns
         );
     }
     code

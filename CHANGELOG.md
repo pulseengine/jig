@@ -4,6 +4,14 @@ jig is below 1.0 (REQ-020). Callers pin the record commit that follows each
 signed tag, never the tag commit (docs/releasing.md). Releases before v0.1.6
 are described in their GitHub release notes.
 
+## Unreleased
+
+- `jig names --files FILE...` and `jig names --stdin` (REQ-034): the same
+  check, report and exit codes as on the git index, on files read from disk
+  or on standard input (`<stdin>`). No git is needed, so the wasm component
+  can check pasted text in a browser (jig#53). Controls names-files-planted
+  and names-stdin-planted.
+
 ## v0.1.10 (2026-12-05)
 
 - README rewritten as a front page: what jig is, why, a quick start that

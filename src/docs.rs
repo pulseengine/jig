@@ -192,6 +192,8 @@ const NAMES: &str = "\
 jig names: no tracked file contains a private name (REQ-026)
 
   jig names [DIR] --patterns FILE [--allow FILE] [--format text|json]
+  jig names --files FILE... --patterns FILE [--allow FILE]
+  jig names --stdin --patterns FILE [--allow FILE]
 
 DIR is a git work tree (default .). Every file in its index (git ls-files)
 that is not allowed is read as git will publish it, from the index blob
@@ -230,6 +232,16 @@ Keep exact private names out of public repositories: a tracked list of them
 is itself the leak. Shape patterns that name nothing (for example
 [a-z]+-ci-[0-9]+) can be tracked.
 
+Given files and standard input (REQ-034): --files reads each path from
+disk, as given, instead of the index; --stdin reads standard input as one
+file named <stdin>. Patterns, the allow file, the masks below, path
+matching, the report and the exit codes are the same as for the index,
+and no git is needed, so the wasm component can check pasted text. Paths
+are matched as written: give them relative to where the files will be
+published, since an absolute path into a home directory can match a
+home-path shape. A directory, a missing or unreadable file, or a path that
+is not UTF-8 is exit 2.
+
 Not private (REQ-033): before matching, these spans are blanked, so a
 name beside one on the same line is still found. A span ends where the
 name ends: nas.example.lan is not under .example.
@@ -253,7 +265,7 @@ Blind to: git history (it stops new leaks, it does not scrub old ones);
 a host name used as an AADL identifier (N6) or as the stem of a config
 file name (N1);
 names split across lines, encoded (base64, URL escapes) or compressed
-(inside an archive or image format); untracked and generated files; text
+(inside an archive or image format); untracked and generated files (in index mode); text
 outside the repository (issues, pull request text, release notes).
 
 Exit: 0 passed, 1 a finding or no patterns, 2 could not run (not a git work
