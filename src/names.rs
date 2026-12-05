@@ -139,11 +139,13 @@ static AADL_DOTTED: LazyLock<Regex> =
 /// pattern checks stay, and the next search starts right after the name, so
 /// two names separated by one space are both found.
 fn blank(out: &mut [u8], re: &Regex, from: usize, to: usize) {
-    let hay = out[..to].to_vec();
+    // Borrowed, not copied: a line with many string literals calls this once
+    // per segment, and a copy each time would be quadratic in the line.
+    let hay = &out[..to];
     let mut spans = Vec::new();
     let mut pos = from;
     while pos <= to {
-        let Some(c) = re.captures_at(&hay, pos) else {
+        let Some(c) = re.captures_at(hay, pos) else {
             break;
         };
         let m = c.name("n").unwrap_or_else(|| c.get(0).unwrap());
