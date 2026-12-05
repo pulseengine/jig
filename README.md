@@ -1,124 +1,77 @@
 # jig
 
-jig is the shared CI baseline for pulseengine repositories: two reusable
-GitHub Actions workflows that every repo calls, pinned by commit SHA, and the
-Rust checker they run. It holds the checks every repo needs and that no repo
-should own alone:
+jig is a shared CI baseline for GitHub repositories: two reusable workflows
+that a repository calls, pinned by commit SHA, plus the Rust checker they run.
 
-- the fail-closed fork guard, so fork code never reaches self-hosted runners
-  (plant guard);
-- the lockfile and audit check over every `Cargo.lock` and
-  `package-lock.json`, and Bazel's lockfile mode. Every Cargo workspace needs
-  a committed lock, unless the `lockfile-census` input names a census that
-  lists it with an issue and a reason (`jig docs lockfiles`);
-- the private-name check: no tracked file or path matches the caller's
-  shape patterns (input `names-patterns`, a tracked file, or `none`; empty
-  is red), and a finding never prints the match (`jig docs names`);
-- the runner confinement probe (inert until a confined runner is online):
-  on a runner labelled `confined`, a write and a read on zwinger's decoy
-  paths must be refused by the kernel; `ZWINGER_*` env vars are labels,
-  never evidence (`jig docs confined`);
-- the action-pin check: every `uses:` is a 40-hex SHA and every Rust
-  toolchain a literal version (`jig pins`);
-- the verdict's reading of sieve: a skip passes only for a class the
-  caller's own sieve classify job did not select;
-- a required aggregator, `required / verdict`, that is red on any failure,
-  cancellation, unselected skip, empty `needs` or caller job missing from
-  `needs` (`jig verdict`), and checks the caller workflow's shape
-  (`jig caller`).
+## Vision
 
-[plant](https://github.com/pulseengine/plant) plants a bad input for each
-check to prove it can go red; jig runs its own (`ci-controls.toml`) and
-shows that stand-ins which cannot fail are reported FAIL-OPEN
-(`ci-controls.stand-in.toml`).
+Every repository needs the same handful of CI checks: no fork code on
+self-hosted runners, pinned actions, committed lockfiles, no private host
+names in public files, and one required check that is red on anything short of
+success. The goal is to write them once, show each one can fail, and let
+every repository adopt them with a single SHA bump instead of copying YAML.
 
-**Status: work in progress, pre-1.0.** jig v0.1.0 to v0.1.9 are signed
-prereleases; v0.1.5 and later run plant v0.5.0 (earlier ones, v0.4.0).
-warte calls jig in
-shadow mode since [warte#194](https://github.com/pulseengine/warte/pull/194)
-(2026-11-22): jig's checks run on every pull request there but are not
-required. No repository depends on jig to merge yet. jig becomes 1.0 only
-once every pulseengine repository with CI uses it. Design: [docs/design.md](docs/design.md).
+## Why use it
 
-## How a repo calls it
+- **Each check has a planted failure.** A planted bad input must turn the
+  check red, run by [plant](https://github.com/pulseengine/plant) on
+  every pull request. See the controls in [`ci-controls.toml`](ci-controls.toml)
+  and the CI workflow [`ci.yml`](.github/workflows/ci.yml).
+- **One required check that fails closed.** `required / verdict` is red on
+  any failure or cancellation, a skip of a job its classifier selected or
+  marked never-skip, or a job missing from `needs`. Run
+  `jig verdict --self-test` to check, and read the rules with
+  `jig docs verdict`.
+- **Signed releases.** Since v0.1.9, each release has cosign-signed
+  checksums, build provenance attestations, an SBOM and a WebAssembly
+  build. The quick start below checks the signature before it runs
+  anything.
 
-```yaml
-on:
-  pull_request:          # never a paths filter
-  merge_group:
-permissions:
-  contents: read
+## Quick start
 
-jobs:
-  baseline:
-    uses: pulseengine/jig/.github/workflows/baseline.yml@<40-hex-sha>
-    with:
-      audit: cargo-audit
-      controls-only: "fmt-unformatted lock-stale required-sees-failure"
-
-  classify:              # sieve's own classify step, as sieve documents it
-    runs-on: ...
-    outputs: { run_all: ..., build: ... }
-    steps: [...]
-
-  build:
-    needs: classify
-    if: ${{ !cancelled() && (needs.classify.result != 'success' || needs.classify.outputs.build != 'false') }}
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","light"]') || 'ubuntu-24.04' }}
-    steps: [...]
-
-  required:
-    needs: [baseline, classify, build]
-    if: always()
-    uses: pulseengine/jig/.github/workflows/required.yml@<40-hex-sha>
-    with:
-      needs-json: ${{ toJSON(needs) }}
-      never-skip: "clippy"
-```
-
-- Pin both calls to the same full commit SHA, never a tag or branch. A jig
-  change reaches a repo only through that repo's own bump PR.
-- The caller adds `trusted_workflows = ["pulseengine/jig/.github/workflows/*.yml"]`
-  to its `plant-guard.toml`.
-- Classification is the caller's: keep sieve's classify step as your own job
-  (any class names; sieve check-workflows verifies the form). The verdict
-  reads its outputs (`classifier-job`, default `classify`) and counts a class
-  as selected unless its output is exactly `false`.
-- The classify job's checkout needs `fetch-depth: 0` and no `filter:`. sieve
-  reads both sides of the diff, and its leaf scoping (`scope_leaf_edits`) reads
-  file contents: with a shallow or blobless clone it falls back to selecting
-  every class. That is fail closed, but every PR then runs everything.
-- Rust toolchains are exact versions. The one exception is an advisory
-  canary on `toolchain: stable`: a job with `continue-on-error: true` that no
-  other job needs (except the job calling jig's required.yml), listed in
-  `advisory`. `jig pins` prints it as an advisory
-  canary, and the verdict refuses any continue-on-error job outside
-  `advisory`.
-- The caller grants `permissions: contents: read` at the top (or
-  `read-all`, or only read/none scopes); `jig caller` is red on a missing
-  block or any write scope there.
-- A job judged by the caller's own aggregator (for example a Kani gate over a
-  matrix) is passed as `delegated: "kani-x86=kani-gate"`; the aggregator must
-  be never-skip and list the job in its `needs`.
-
-One check as a step, without the workflows:
-
-```yaml
-- uses: pulseengine/jig@<40-hex-sha>
-  with:
-    command: pins
-```
-
-## Local use
+Download a release, verify it, and run a check on your repository (shown for
+Apple silicon; releases also carry `x86_64-unknown-linux-musl` and
+`aarch64-unknown-linux-musl` builds):
 
 ```sh
-cargo build --release
-target/release/jig pins .
-target/release/jig verdict --self-test
-target/release/jig docs
-JIG=$PWD/target/release/jig plant ci-controls.toml
+V=v0.1.9 T=aarch64-apple-darwin
+for f in jig-$V-$T.tar.gz SHA256SUMS.txt SHA256SUMS.txt.cosign.bundle; do
+  curl -fsSLO https://github.com/pulseengine/jig/releases/download/$V/$f
+done
+cosign verify-blob --bundle SHA256SUMS.txt.cosign.bundle \
+  --certificate-identity https://github.com/pulseengine/jig/.github/workflows/release.yml@refs/tags/$V \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com SHA256SUMS.txt
+shasum -a 256 --ignore-missing -c SHA256SUMS.txt && tar xzf jig-$V-$T.tar.gz
+./jig pins /path/to/your/repo        # every action pinned to a SHA?
+./jig lockfiles /path/to/your/repo   # every Cargo workspace locked?
 ```
 
-## License
+To see what this reports on real repositories, look at the
+[replays on relay, gale and pulseengine.eu](docs/replays/). To call the
+workflows from your own CI, follow [docs/adopting.md](docs/adopting.md).
 
-Apache-2.0. See [LICENSE](LICENSE).
+## Status
+
+jig is pre-1.0. It will reach 1.0 once every pulseengine repository with CI
+uses it.
+
+| Part | State |
+|---|---|
+| `baseline.yml`, `required.yml` (guard, pins, supply, names, verdict) | works; warte and relay call both in shadow mode (recorded, not yet required) |
+| `jig pins`, `caller`, `lockfiles`, `names`, `verdict` | works, released |
+| `jig cli-help`, `jig release-notes` | works, on main, not yet released |
+| `jig confined` (runner confinement probe) | prototype, inert until a confined runner is online |
+| `jig.wasm` under wasmtime and kiln | works in CI; kiln runs are advisory |
+
+## Where to find more
+
+- [docs/adopting.md](docs/adopting.md): calling the workflows, every input, local use.
+- `jig docs`: the reference for each check, built into the binary.
+- [docs/design.md](docs/design.md): interface, checks, rollout.
+- [docs/releasing.md](docs/releasing.md): how releases are cut and verified.
+- [artifacts/](artifacts/): hazard analysis and requirements (rivet).
+- [CHANGELOG.md](CHANGELOG.md).
+
+## Contributing and licence
+
+Issues and pull requests are welcome. Apache-2.0, see [LICENSE](LICENSE).

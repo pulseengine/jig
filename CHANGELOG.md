@@ -6,6 +6,11 @@ are described in their GitHub release notes.
 
 ## Unreleased
 
+- README rewritten as a front page: what jig is, why, a quick start that
+  downloads and verifies the signed release, status, and links. The caller
+  guide and check list moved to `docs/adopting.md` unchanged.
+  `docs/replays/` holds jig 0.1.9 run on fresh clones of relay, gale and
+  pulseengine.eu, output unedited.
 - `jig names` no longer reports values that are not private (REQ-033):
   `.local` in a file name, wasm-ld `GOT.*.internal`, `*.svc.cluster.local`,
   RFC 5737 addresses, RFC 2606 names and `example-user`, and dotted AADL
