@@ -34,7 +34,7 @@ Apple silicon; releases also carry `x86_64-unknown-linux-musl` and
 `aarch64-unknown-linux-musl` builds):
 
 ```sh
-V=v0.1.9 T=aarch64-apple-darwin
+V=v0.1.10 T=aarch64-apple-darwin
 for f in jig-$V-$T.tar.gz SHA256SUMS.txt SHA256SUMS.txt.cosign.bundle; do
   curl -fsSLO https://github.com/pulseengine/jig/releases/download/$V/$f
 done
@@ -58,8 +58,7 @@ uses it.
 | Part | State |
 |---|---|
 | `baseline.yml`, `required.yml` (guard, pins, supply, names, verdict) | works; warte and relay call both in shadow mode (recorded, not yet required) |
-| `jig pins`, `caller`, `lockfiles`, `names`, `verdict` | works, released |
-| `jig cli-help`, `jig release-notes` | works, on main, not yet released |
+| `jig pins`, `caller`, `lockfiles`, `names`, `verdict`, `cli-help`, `release-notes` | works, released |
 | `jig confined` (runner confinement probe) | prototype, inert until a confined runner is online |
 | `jig.wasm` under wasmtime and kiln | works in CI; kiln runs are advisory |
 
