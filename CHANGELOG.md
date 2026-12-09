@@ -4,8 +4,10 @@ jig is below 1.0 (REQ-020). Callers pin the record commit that follows each
 signed tag, never the tag commit (docs/releasing.md). Releases before v0.1.6
 are described in their GitHub release notes.
 
-## Unreleased
+## v0.1.11 (2026-12-09)
 
+- Security: serde_json 1.0.154 -> 1.0.157 in Cargo.lock (RUSTSEC-2026-0649,
+  -0650, -0659; #55). The v0.1.10 binaries carry 1.0.154.
 - `jig names --files FILE...` and `jig names --stdin` (REQ-034): the same
   check, report and exit codes as on the git index, on files read from disk
   or on standard input (`<stdin>`). No git is needed, so the wasm component
