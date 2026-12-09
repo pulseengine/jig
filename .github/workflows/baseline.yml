@@ -68,11 +68,11 @@ defaults:
 
 env:
   # jig itself: set by the commit that follows each signed jig release
-  # (docs/releasing.md). v0.1.10: sha256 of the x86_64 musl archive from
-  # SHA256SUMS.txt, verified with cosign against release.yml@refs/tags/v0.1.10
+  # (docs/releasing.md). v0.1.11: sha256 of the x86_64 musl archive from
+  # SHA256SUMS.txt, verified with cosign against release.yml@refs/tags/v0.1.11
   # on 2026-11-27.
-  JIG_VERSION: v0.1.10
-  JIG_SHA256: c42838854eb9bb7ddfe679a8748f2d17f04cdb4fe7f4d86832dd4212757abd91
+  JIG_VERSION: v0.1.11
+  JIG_SHA256: 1d1bc1f82378ea67416ea51a416436290ee787b59443240ff79d083a40e6e6b3
   # plant v0.5.0 (carries plant#34 trusted_workflows, plant#38 .planted names),
   # x86_64-unknown-linux-musl, from SHA256SUMS.txt verified with cosign against
   # release.yml@refs/tags/v0.5.0 on 2026-11-25.

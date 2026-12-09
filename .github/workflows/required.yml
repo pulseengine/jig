@@ -61,8 +61,8 @@ defaults:
 
 env:
   # Set by the commit that follows each signed jig release (docs/releasing.md).
-  JIG_VERSION: v0.1.10
-  JIG_SHA256: c42838854eb9bb7ddfe679a8748f2d17f04cdb4fe7f4d86832dd4212757abd91
+  JIG_VERSION: v0.1.11
+  JIG_SHA256: 1d1bc1f82378ea67416ea51a416436290ee787b59443240ff79d083a40e6e6b3
 
 jobs:
   verdict:
