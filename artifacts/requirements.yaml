@@ -608,6 +608,7 @@ artifacts:
       or is not UTF-8 shall stop the check (could not run). The mode needs no
       git, so the wasm component can check pasted text in a browser
       (owner decision, 2026-12-05, jig#53).
+    release: v0.1.11
     fields: {priority: should, category: functional}
     links:
       - type: refines
