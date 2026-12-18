@@ -4,14 +4,15 @@
 # pulseengine-wasm into one pin (owner, 2026-11-27; before that realm
 # pulseengine, owner 2026-11-21); the layer is pinned by name and digest.
 #
-# 2026.11.28 composes pulseengine 2026.11.45 (jig 0.1.7, plant 0.5.1,
-# sieve 0.4.5) with kiln 0.9.0 and meld 0.70.0. Some pulseengine-wasm
-# payloads carry no proof of origin; `varve inspect` shows each as
-# proof = unverified, with the recorded reason.
+# 2026.12.5 composes pulseengine 2026.11.50 (jig 0.1.8, plant 0.5.1,
+# sieve 0.4.6, kiln 0.9.1, meld 0.73.0) with pulseengine-wasm
+# 2026.12.6, whose wasmtime 51.0.2 fixes RUSTSEC-2026-0691 and
+# RUSTSEC-2026-0693. Some pulseengine-wasm payloads carry no proof of origin;
+# `varve inspect` shows each as proof = unverified, with the recorded reason.
 manifest-version = 1
 
 [toolchain]
 realm   = "covalent"
 channel = "rolling"
-layer   = "2026.11.28"
-digest  = "sha256:da7f6b48f875349c020e46ba52958f022db4c03b90b70bf91c718ccbbebbbbce"
+layer   = "2026.12.5"
+digest  = "sha256:c132d2edadac835f12e8d718f854085b324e169a009e1dda3c003eb8a1a6c455"
