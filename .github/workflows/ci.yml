@@ -24,8 +24,8 @@ defaults:
 
 env:
   # The rivet that pulseengine layer 2026.11.32 carried (0.43.0); varve.toml
-  # now pins covalent 2026.11.28, which carries rivet 0.43.3 (validates jig the
-  # same, 2026-11-27). sha256 of rivet-v0.43.0-x86_64-unknown-linux-gnu.tar.gz from the
+  # now pins covalent 2026.12.5, which carries rivet 0.43.3 (validates jig the
+  # same, 2026-12-18). sha256 of rivet-v0.43.0-x86_64-unknown-linux-gnu.tar.gz from the
   # release's SHA256SUMS.txt, recorded 2026-11-21; the extracted binary
   # (a8c3dec7…f770) matches the digest in the signed layer.
   RIVET_VERSION: v0.43.0
@@ -38,15 +38,15 @@ env:
   # with cosign against release.yml@refs/tags/v0.5.0 on 2026-11-25.
   PLANT_VERSION: v0.5.0
   PLANT_SHA256: 8998648bbea539d57e048ad8782aad7743f4b15f3b2b2e7b9e9e40d178a0a09c
-  # wasmtime v51.0.0, x86_64-linux: sha256 from the release asset digest,
-  # matched by download and gh attestation verify (exit 0) on 2026-11-27.
-  WASMTIME_VERSION: v51.0.0
-  WASMTIME_SHA256: a18020674fac4107f329bc9ed720ea9c88e4b30a61e8a527787bcce051123d32
+  # wasmtime v51.0.2, x86_64-linux: sha256 from the release asset digest,
+  # matched by download and gh attestation verify (exit 0) on 2026-12-18.
+  WASMTIME_VERSION: v51.0.2
+  WASMTIME_SHA256: e612cc8230a5c48671944e35d5f49ebe485c4280ab5caed201ec52b6e5f6ebfe
   # meld v0.70.0 and kiln v0.9.1, x86_64-unknown-linux-musl: from each
   # SHA256SUMS.txt, verified with cosign against release.yml@refs/tags/<tag>
   # and gh attestation verify (exit 0), meld on 2026-11-27, kiln on
-  # 2026-11-28. meld is the version covalent 2026.11.28 carries (varve.toml);
-  # kiln v0.9.1 is newer than that layer's v0.9.0.
+  # 2026-11-28. kiln is the version covalent 2026.12.5 carries
+  # (varve.toml); meld v0.70.0 is older than that layer's v0.73.0.
   MELD_VERSION: v0.70.0
   MELD_SHA256: 9ff3e50d538a54fd129a8962733b766569218eb9dbb8b9be642b389b6063895c
   KILN_VERSION: v0.9.1

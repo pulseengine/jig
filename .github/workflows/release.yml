@@ -31,8 +31,8 @@ env:
   CARGO_TERM_COLOR: always
   # The same wasmtime CI pins (ci.yml): it checks the released .wasm against
   # native jig before anything is signed (REQ-030).
-  WASMTIME_VERSION: v51.0.0
-  WASMTIME_SHA256: a18020674fac4107f329bc9ed720ea9c88e4b30a61e8a527787bcce051123d32
+  WASMTIME_VERSION: v51.0.2
+  WASMTIME_SHA256: e612cc8230a5c48671944e35d5f49ebe485c4280ab5caed201ec52b6e5f6ebfe
 
 defaults:
   run:
