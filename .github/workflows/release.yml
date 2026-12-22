@@ -42,6 +42,7 @@ jobs:
   version-guard:
     name: Tag names the crate version
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -59,6 +60,7 @@ jobs:
     name: Build ${{ matrix.target }}
     needs: [version-guard]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
@@ -123,6 +125,7 @@ jobs:
     name: Build wasm32-wasip2
     needs: [version-guard]
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -165,6 +168,7 @@ jobs:
     name: SBOM (CycloneDX)
     needs: [version-guard]
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -191,6 +195,7 @@ jobs:
     name: Create GitHub Release
     needs: [build-binaries, build-wasm, sbom]
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
       contents: write
       id-token: write
