@@ -1,7 +1,7 @@
 # jig's own CI: rivet validate, actionlint, and the Rust gates with jig's
 # planted controls and stand-ins, on light runners behind the fork guard.
 # Phase 0: the baseline and required jobs call jig's own reusable workflows
-# (baseline.yml's guard uses plant v0.5.0, which carries plant#34 and #38).
+# (baseline.yml's guard uses plant v0.8.2, which accepts only the allowlist form).
 name: CI
 
 on:
@@ -34,10 +34,10 @@ env:
   # checksums.txt, recorded 2026-11-21.
   ACTIONLINT_VERSION: 1.7.12
   ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
-  # plant v0.5.0, x86_64-unknown-linux-musl, from SHA256SUMS.txt verified
-  # with cosign against release.yml@refs/tags/v0.5.0 on 2026-11-25.
-  PLANT_VERSION: v0.5.0
-  PLANT_SHA256: 8998648bbea539d57e048ad8782aad7743f4b15f3b2b2e7b9e9e40d178a0a09c
+  # plant v0.8.2, x86_64-unknown-linux-musl, from SHA256SUMS.txt verified
+  # with cosign against release.yml@refs/tags/v0.8.2 on 2026-12-23.
+  PLANT_VERSION: v0.8.2
+  PLANT_SHA256: 309636ef3039b8ffddadabb11663d4ed33be242483547f257351dd913eeb3f48
   # wasmtime v51.0.2, x86_64-linux: sha256 from the release asset digest,
   # matched by download and gh attestation verify (exit 0) on 2026-12-18.
   WASMTIME_VERSION: v51.0.2
@@ -62,7 +62,7 @@ jobs:
   rivet:
     name: rivet validate
     # Fork PRs never reach self-hosted runners (fail-closed same-repo guard).
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","light"]') || 'ubuntu-24.04' }}
+    runs-on: ${{ (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","linux","x64","light"]') || 'ubuntu-24.04' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -84,7 +84,7 @@ jobs:
   lint:
     name: actionlint
     # Fork PRs never reach self-hosted runners (fail-closed same-repo guard).
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","light"]') || 'ubuntu-24.04' }}
+    runs-on: ${{ (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","linux","x64","light"]') || 'ubuntu-24.04' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -106,7 +106,7 @@ jobs:
   test:
     name: test
     # Fork PRs never reach self-hosted runners (fail-closed same-repo guard).
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","light"]') || 'ubuntu-24.04' }}
+    runs-on: ${{ (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","linux","x64","light"]') || 'ubuntu-24.04' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -220,7 +220,7 @@ jobs:
     name: canary (stable)
     continue-on-error: true
     # Fork PRs never reach self-hosted runners (fail-closed same-repo guard).
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","light"]') || 'ubuntu-24.04' }}
+    runs-on: ${{ (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","linux","x64","light"]') || 'ubuntu-24.04' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -249,7 +249,7 @@ jobs:
     # kiln runs the fused module in component mode (ci-controls/kiln-run).
     continue-on-error: true
     # Fork PRs never reach self-hosted runners (fail-closed same-repo guard).
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","light"]') || 'ubuntu-24.04' }}
+    runs-on: ${{ (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","linux","x64","light"]') || 'ubuntu-24.04' }}
     # Each kiln call is capped at 120 s by ci-controls/kiln-run (kiln#748).
     timeout-minutes: 20
     steps:

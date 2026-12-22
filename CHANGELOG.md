@@ -4,6 +4,16 @@ jig is below 1.0 (REQ-020). Callers pin the record commit that follows each
 signed tag, never the tag commit (docs/releasing.md). Releases before v0.1.6
 are described in their GitHub release notes.
 
+## v0.1.12
+
+- Updates plant to v0.8.2 in `baseline / guard`, `baseline / controls` and
+  jig's own CI. Its guard accepts one form of self-hosted `runs-on`; callers
+  convert their lines in the PR that bumps jig (docs/adopting.md). A red guard
+  now says so.
+- serde 1.0.229 -> 1.0.230 in Cargo.lock (1.0.229 is yanked; #57).
+- wasmtime 51.0.0 -> 51.0.2 in the varve pin, ci.yml and release.yml (#59,
+  #60).
+
 ## v0.1.11 (2026-12-09)
 
 - Security: serde_json 1.0.154 -> 1.0.157 in Cargo.lock (RUSTSEC-2026-0649,
