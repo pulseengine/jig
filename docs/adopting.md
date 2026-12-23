@@ -56,7 +56,7 @@ jobs:
   build:
     needs: classify
     if: ${{ !cancelled() && (needs.classify.result != 'success' || needs.classify.outputs.build != 'false') }}
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","light"]') || 'ubuntu-24.04' }}
+    runs-on: ${{ (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","linux","x64","light"]') || 'ubuntu-24.04' }}
     steps: [...]
 
   required:
@@ -72,6 +72,11 @@ jobs:
   change reaches a repo only through that repo's own bump PR.
 - The caller adds `trusted_workflows = ["pulseengine/jig/.github/workflows/*.yml"]`
   to its `plant-guard.toml`.
+- jig and plant v0.8.2 accept only the `runs-on` form above. A bump from a jig
+  commit that pins plant v0.5.0 converts all of the caller's self-hosted lines
+  in the same PR: no plant version accepts both forms. A workflow with only
+  schedule, workflow_dispatch, push or release triggers may instead use plain
+  self-hosted labels with an `[[exempt]]` entry in `plant-guard.toml`.
 - Classification is the caller's: keep sieve's classify step as your own job
   (any class names; sieve check-workflows verifies the form). The verdict
   reads its outputs (`classifier-job`, default `classify`) and counts a class

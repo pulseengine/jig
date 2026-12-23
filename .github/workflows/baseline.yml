@@ -73,11 +73,11 @@ env:
   # on 2026-11-27.
   JIG_VERSION: v0.1.11
   JIG_SHA256: 1d1bc1f82378ea67416ea51a416436290ee787b59443240ff79d083a40e6e6b3
-  # plant v0.5.0 (carries plant#34 trusted_workflows, plant#38 .planted names),
+  # plant v0.8.2 (runner selection is an allowlist of events, plant#66),
   # x86_64-unknown-linux-musl, from SHA256SUMS.txt verified with cosign against
-  # release.yml@refs/tags/v0.5.0 on 2026-11-25.
-  PLANT_VERSION: v0.5.0
-  PLANT_SHA256: 8998648bbea539d57e048ad8782aad7743f4b15f3b2b2e7b9e9e40d178a0a09c
+  # release.yml@refs/tags/v0.8.2 on 2026-12-23.
+  PLANT_VERSION: v0.8.2
+  PLANT_SHA256: 309636ef3039b8ffddadabb11663d4ed33be242483547f257351dd913eeb3f48
   # Runner confinement probe (REQ-027): "false" until the runner operator reports a
   # confined runner online; turned "true" only together with adding
   # "confined" to the guard job's runs-on (tests/supply.rs keeps them paired).
@@ -86,7 +86,7 @@ env:
 jobs:
   guard:
     name: guard
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","light"]') || 'ubuntu-24.04' }}
+    runs-on: ${{ (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","linux","x64","light"]') || 'ubuntu-24.04' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -105,7 +105,12 @@ jobs:
           GUARD_CONFIG: ${{ inputs.guard-config }}
         run: |
           plant --version
-          if [ -n "$GUARD_CONFIG" ]; then plant guard . --config "$GUARD_CONFIG"; else plant guard .; fi
+          rc=0
+          if [ -n "$GUARD_CONFIG" ]; then plant guard . --config "$GUARD_CONFIG" || rc=$?; else plant guard . || rc=$?; fi
+          if [ "$rc" -ne 0 ]; then
+            echo "::error::plant guard $PLANT_VERSION failed (exit $rc). After a jig bump: never move the pin alone; convert this repository's self-hosted runs-on lines in the same PR (docs/adopting.md in pulseengine/jig)"
+          fi
+          exit "$rc"
       # Runner confinement (REQ-027, DD-020): judged only by what the kernel
       # refuses on zwinger's decoy paths; ZWINGER_* env vars are labels, since
       # any earlier step can forge them through GITHUB_ENV. Inert while
@@ -142,7 +147,7 @@ jobs:
 
   pins:
     name: pins
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","light"]') || 'ubuntu-24.04' }}
+    runs-on: ${{ (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","linux","x64","light"]') || 'ubuntu-24.04' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -200,7 +205,7 @@ jobs:
 
   supply:
     name: supply
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","light"]') || 'ubuntu-24.04' }}
+    runs-on: ${{ (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","linux","x64","light"]') || 'ubuntu-24.04' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -319,7 +324,7 @@ jobs:
     name: controls
     if: inputs.controls-only != ''
     # Same-repo runs only: plant executes the manifest's commands.
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","light"]') || 'ubuntu-24.04' }}
+    runs-on: ${{ (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","linux","x64","light"]') || 'ubuntu-24.04' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
