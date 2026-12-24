@@ -268,3 +268,13 @@ check = "wasm: only exit codes compared"
 run = 'W=$PWD/ci-controls/fixtures/wasmtime-shim; w=$(cd "$(dirname "$W")" && pwd)/wasmtime-shim; for a in "pins ." "verdict --self-test"; do $JIG $a > /dev/null 2>&1; n=$?; $W run --dir=. "$w" $a > /dev/null 2>&1; m=$?; [ "$n" = "$m" ] || exit 1; done; echo "exit codes match"'
 plant = "ci-controls/wasm-native-differs"
 stderr_or_stdout_matches = '.'
+
+# rivet: verifies REQ-035
+# A check that reads only release.yml: a job without a limit in another
+# workflow passes it (FAIL-OPEN).
+[[control]]
+id = "stand-in-time-limit-release-only"
+check = "release: time limits counted in release.yml only"
+run = 'n=$(grep -c "timeout-minutes: 10" .github/workflows/release.yml); [ "$n" -eq 5 ] && echo "5 limits"'
+plant = "ci-controls/job-without-time-limit"
+stderr_or_stdout_matches = '.'

@@ -85,6 +85,9 @@ jobs:
   reads both sides of the diff, and its leaf scoping (`scope_leaf_edits`) reads
   file contents: with a shallow or blobless clone it falls back to selecting
   every class. That is fail closed, but every PR then runs everything.
+- Read a failed job's log before you rerun it, and write the reason down. In a
+  job that is neither advisory nor delegated, a failed download and a real
+  fault turn the verdict red alike, and a rerun can hide a fault that shows only sometimes.
 - Rust toolchains are exact versions. The one exception is an advisory
   canary on `toolchain: stable`: a job with `continue-on-error: true` that no
   other job needs (except the job calling jig's required.yml), listed in

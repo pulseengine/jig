@@ -613,3 +613,32 @@ artifacts:
     links:
       - type: refines
         target: REQ-026
+
+  - id: REQ-035
+    type: requirement
+    title: Every job in jig's workflows has a time limit
+    status: draft
+    description: >
+      Every job in .github/workflows that runs on a runner shall set
+      timeout-minutes to a number from 1 to 60, so a stalled download cannot
+      hold it until GitHub's 6 hour cap. jig's tests shall be red on a job
+      without one, and when release.yml holds no job.
+    fields: {priority: should, category: functional}
+    links:
+      - type: constraint-satisfies
+        target: SC-10
+
+  - id: REQ-036
+    type: requirement
+    title: Whoever reruns a failed job reads its log first
+    status: draft
+    description: >
+      docs/adopting.md shall tell callers to read a failed job's log and to
+      record the reason before they rerun it. jig shall keep the verdict red
+      for every failed job that is neither advisory nor delegated, and shall not
+      state a guessed cause, such as a failed download, as a finding. No test can show that somebody read the
+      log; the controls show only that the verdict stays red.
+    fields: {priority: should, category: functional}
+    links:
+      - type: constraint-satisfies
+        target: SC-9

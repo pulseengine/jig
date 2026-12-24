@@ -17,6 +17,10 @@ pinned.
    anything is signed), signs SHA256SUMS.txt keyless with
    cosign and attests the archives and the component. It refuses a tag that
    does not name the Cargo.toml version.
+   If the last job stops while it uploads, for example at its time limit, a
+   draft release can stay behind, and "Re-run failed jobs" then stops with
+   "already exists". Look at it first: delete it only if it is a draft with
+   exactly this tag, then rerun.
 3. Verify the release from outside the workflow:
    `cosign verify-blob --certificate-identity
    'https://github.com/pulseengine/jig/.github/workflows/release.yml@refs/tags/v<version>'
