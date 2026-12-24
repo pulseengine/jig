@@ -642,3 +642,19 @@ artifacts:
     links:
       - type: constraint-satisfies
         target: SC-9
+
+  - id: REQ-037
+    type: requirement
+    title: release.yml refuses a wrong release before it publishes
+    status: draft
+    description: >
+      release.yml shall stop before it builds when the tagged commit is not on
+      main. Before it publishes, it shall stop when a file to publish differs
+      from SHA256SUMS.txt, is missing from that list, or is listed and
+      missing, when a release with this tag exists, and when gh answers with
+      anything but "release not found". Planted controls shall turn each
+      refusal red without publishing anything.
+    fields: {priority: must, category: functional}
+    links:
+      - type: constraint-satisfies
+        target: SC-4

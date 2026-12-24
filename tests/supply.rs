@@ -151,3 +151,21 @@ fn confined_label_and_probe_flag_are_paired() {
         "a ZWINGER_* label must never gate the probe"
     );
 }
+
+// release.yml's refusals: the controls run these scripts on fixtures, so
+// nothing is published to show them red.
+// rivet: verifies REQ-037
+#[test]
+fn release_steps_match_control_scripts() {
+    let wf = fs::read_to_string(".github/workflows/release.yml").unwrap();
+    for (step, script) in [
+        ("Tagged commit is on main", "ci-controls/release-on-main.sh"),
+        (
+            "Files to publish match SHA256SUMS",
+            "ci-controls/release-sums.sh",
+        ),
+        ("Create the GitHub Release", "ci-controls/release-create.sh"),
+    ] {
+        assert_eq!(step_body(&wf, step), script_body(script), "{step}");
+    }
+}

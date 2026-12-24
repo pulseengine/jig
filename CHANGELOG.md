@@ -8,6 +8,10 @@ are described in their GitHub release notes.
 
 - Every job in the workflows has a time limit, and a test keeps it so
   (REQ-035). docs/adopting.md: read a failed job's log before a rerun.
+- release.yml refuses a tagged commit that is not on main, and files that do
+  not match SHA256SUMS.txt, before it publishes; it also stops when it cannot
+  tell whether the release exists (REQ-037). Planted controls show each
+  refusal red without a release.
 
 ## v0.1.12
 

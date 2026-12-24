@@ -611,3 +611,48 @@ check = "release: every workflow job has a time limit"
 run = 'cargo test --locked --test release every_job_has_a_time_limit'
 plant = "ci-controls/job-without-time-limit"
 stderr_or_stdout_matches = "zz-planted.yml: job 'zz-no-limit'"
+
+# release.yml's refusals of a wrong release, on fixtures; nothing is published
+# (ci-controls/release-try.sh). The scripts are the steps' text (tests/supply.rs).
+# rivet: verifies REQ-037
+[[control]]
+id = "release-tag-beside-main"
+check = "release: tagged commit is on main"
+run = 'bash ci-controls/release-try.sh on-main'
+plant = "ci-controls/release-tag-beside-main"
+stderr_or_stdout_matches = 'is not on main'
+
+[[control]]
+id = "release-file-changed-after-sums"
+check = "release: files to publish match SHA256SUMS"
+run = 'cd ci-controls/fixtures/release && bash ../../release-sums.sh'
+plant = "ci-controls/release-file-changed-after-sums"
+stderr_or_stdout_matches = 'jig-v0.0.0-demo.tar.gz: FAILED'
+
+[[control]]
+id = "release-file-not-in-sums"
+check = "release: files to publish match SHA256SUMS"
+run = 'cd ci-controls/fixtures/release && bash ../../release-sums.sh'
+plant = "ci-controls/release-file-not-in-sums"
+stderr_or_stdout_matches = '> ./zz-planted.tar.gz'
+
+[[control]]
+id = "release-already-published"
+check = "release: a published release is never replaced"
+run = 'bash ci-controls/release-try.sh create'
+plant = "ci-controls/release-already-published"
+stderr_or_stdout_matches = 'release v0.0.0 already exists'
+
+[[control]]
+id = "release-listed-file-missing"
+check = "release: files to publish match SHA256SUMS"
+run = 'cd ci-controls/fixtures/release && bash ../../release-sums.sh'
+plant = "ci-controls/release-listed-file-missing"
+stderr_or_stdout_matches = 'zz-planted-missing.tar.gz: No such file or directory'
+
+[[control]]
+id = "release-state-unknown"
+check = "release: a published release is never replaced"
+run = 'bash ci-controls/release-try.sh create'
+plant = "ci-controls/release-state-unknown"
+stderr_or_stdout_matches = 'cannot tell whether release v0.0.0 exists'

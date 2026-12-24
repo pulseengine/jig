@@ -47,6 +47,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - name: Compare the tag with Cargo.toml
         run: |
           set -euo pipefail
@@ -55,6 +56,14 @@ jobs:
           crate=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
           test -n "$crate"
           [ "$tag" = "$crate" ] || { echo "tag v$tag does not name Cargo.toml version $crate"; exit 1; }
+      # The text of ci-controls/release-on-main.sh (tests/supply.rs).
+      - name: Tagged commit is on main
+        run: |
+          set -euo pipefail
+          git rev-parse --verify --quiet refs/remotes/origin/main > /dev/null \
+            || { echo "origin/main is not in this checkout (fetch-depth: 0 missing?)"; exit 1; }
+          git merge-base --is-ancestor HEAD refs/remotes/origin/main \
+            || { echo "tagged commit $(git rev-parse HEAD) is not on main"; exit 1; }
 
   build-binaries:
     name: Build ${{ matrix.target }}
@@ -290,6 +299,24 @@ jobs:
             --output-signature SHA256SUMS.txt.sig \
             --output-certificate SHA256SUMS.txt.pem \
             SHA256SUMS.txt
+      # A file changed, added or missing since the list was made stops here. This
+      # does not verify the list's signature: docs/releasing.md, step 3, does, after
+      # the release is published.
+      # The text of ci-controls/release-sums.sh (tests/supply.rs).
+      - name: Files to publish match SHA256SUMS
+        run: |
+          set -euo pipefail
+          cd release-assets
+          sha256sum -c --strict SHA256SUMS.txt
+          listed=$(sed 's/^[0-9a-f]* [ *]//' SHA256SUMS.txt | LC_ALL=C sort)
+          present=$(find . ! -type d ! -path ./SHA256SUMS.txt ! -path ./SHA256SUMS.txt.cosign.bundle \
+            ! -path ./SHA256SUMS.txt.sig ! -path ./SHA256SUMS.txt.pem | LC_ALL=C sort)
+          test -n "$listed"
+          [ "$listed" = "$present" ] || {
+            echo "release-assets and SHA256SUMS.txt name different files (< listed, > present):"
+            diff <(echo "$listed") <(echo "$present") || true
+            exit 1
+          }
       - name: Create the GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -297,9 +324,14 @@ jobs:
           set -euo pipefail
           notes="docs/release-notes/${VERSION}.md"
           # Never overwrite published assets: to re-run, delete the release.
-          if gh release view "$VERSION" >/dev/null 2>&1; then
+          if out=$(gh release view "$VERSION" 2>&1); then
             echo "release $VERSION already exists; delete it before re-running" >&2
             exit 1
           fi
+          # Any other failure than "not found" says nothing about the release.
+          case "$out" in
+            *"release not found"*) ;;
+            *) echo "cannot tell whether release $VERSION exists: $out" >&2; exit 1 ;;
+          esac
           gh release create "$VERSION" --verify-tag --title "jig $VERSION" \
             --notes-file "$notes" --prerelease release-assets/*
