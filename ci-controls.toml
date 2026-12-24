@@ -601,3 +601,13 @@ check = "release-notes: jig release-notes"
 run = '"$JIG" release-notes --tag v1.2.3 --repo pulseengine/demo ci-controls/fixtures/release-notes/notes.md'
 plant = "ci-controls/notes-falsification-prose-only"
 stderr_or_stdout_matches = 'RN5 falsification line 27: no checkable condition'
+
+# A workflow job without timeout-minutes runs until GitHub's 6 hour cap when a
+# download stalls (LS-3).
+# rivet: verifies REQ-035
+[[control]]
+id = "job-without-time-limit"
+check = "release: every workflow job has a time limit"
+run = 'cargo test --locked --test release every_job_has_a_time_limit'
+plant = "ci-controls/job-without-time-limit"
+stderr_or_stdout_matches = "zz-planted.yml: job 'zz-no-limit'"

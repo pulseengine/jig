@@ -4,6 +4,11 @@ jig is below 1.0 (REQ-020). Callers pin the record commit that follows each
 signed tag, never the tag commit (docs/releasing.md). Releases before v0.1.6
 are described in their GitHub release notes.
 
+## Unreleased
+
+- Every job in the workflows has a time limit, and a test keeps it so
+  (REQ-035). docs/adopting.md: read a failed job's log before a rerun.
+
 ## v0.1.12
 
 - Updates plant to v0.8.2 in `baseline / guard`, `baseline / controls` and

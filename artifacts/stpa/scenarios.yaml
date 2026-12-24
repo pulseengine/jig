@@ -1,0 +1,142 @@
+# Loss scenarios for faults found in jig or in its use (one entry per fault).
+# Written by hand, 2026-12-24. Each description ends with the test that shows
+# the measure works, or "Test: none yet". Losses and the other hazards are in
+# losses-and-hazards.yaml.
+artifacts:
+  # ---- 1. a green check on a wrong change or release ----
+  - id: LS-1
+    type: loss-scenario
+    title: A check is green although the change or the release is wrong
+    status: draft
+    description: >
+      The worst case. A bad input has a form that the check does not
+      recognise, or the check scans nothing. It exits 0, required / verdict
+      reports success, and the change merges or ships.
+      Test for changes: the planted controls in ci-controls.toml must turn
+      their check red, the always-green stand-ins must report FAIL-OPEN,
+      and verdict --self-test covers the verdict's own rules. They prove only
+      the forms somebody planted. Test for a form nobody planted: none yet.
+      Test for a wrong release: none yet. The jobs in release.yml check the
+      version of the built programs and native against wasm output, but no
+      control plants a fault there. The published signature is checked by hand.
+    fields:
+      scenario-type: inadequate-control-algorithm
+      causal-factors:
+        - the check does not recognise the form of the bad input
+        - the check scanned nothing and did not say so
+        - release.yml has no planted control
+    links:
+      - type: caused-by-uca
+        target: UCA-1
+      - type: caused-by-uca
+        target: UCA-8
+      - type: caused-by-uca
+        target: UCA-9
+      - type: caused-by-uca
+        target: UCA-10
+      - type: leads-to-hazard
+        target: H-1
+      - type: leads-to-hazard
+        target: H-4
+
+  # ---- 2. red that nobody reads ----
+  - id: H-9
+    type: hazard
+    title: A red result is run again without being read
+    status: draft
+    description: >
+      Somebody reruns a failed job on the assumption that a download failed,
+      and does not read the log. A real fault that shows only sometimes can
+      pass on the rerun and merge.
+    fields:
+      severity: marginal
+    links:
+      - type: leads-to-loss
+        target: L-1
+      - type: leads-to-loss
+        target: L-3
+
+  - id: SC-9
+    type: system-constraint
+    title: A rerun follows a read log, and no label excuses a red result
+    status: draft
+    description: >
+      Whoever reruns a failed job must first read its log and record the
+      reason. jig must keep the verdict red for every failed job that is
+      neither advisory nor delegated to an aggregator, and must not present a
+      guess about the cause as a finding.
+    links:
+      - type: prevents
+        target: H-9
+
+  - id: LS-2
+    type: loss-scenario
+    title: Red output does not tell a failed download from a real fault
+    status: draft
+    description: >
+      jig verdict reads only each job's result, so both cases print the same
+      line. After several failed downloads people learn that a rerun helps
+      and stop reading, and then a real, intermittent fault is run again too.
+      An experiment on 2026-12-22 found no safe rule: project code can write
+      the same log text, and a separate cargo fetch step also reports real
+      faults, such as a dead URL, as downloads. A label could only be a hint.
+      Test that such a failed job stays red: controls required-sees-failure and
+      required-sees-cancelled. Test that a rerun follows a read log: none yet.
+    fields:
+      scenario-type: inadequate-feedback
+      causal-factors:
+        - the verdict sees a job's result, not its cause
+        - failed downloads are frequent enough to form a habit
+    links:
+      - type: caused-by-uca
+        target: UCA-4
+      - type: leads-to-hazard
+        target: H-7
+      - type: leads-to-hazard
+        target: H-9
+
+  # ---- 3. a release job that hangs ----
+  - id: H-10
+    type: hazard
+    title: A release job hangs without a time limit
+    status: draft
+    description: >
+      A job in release.yml waits on a stalled download until GitHub's 6 hour
+      limit ends it. The release stays unfinished and nothing reports it.
+    fields:
+      severity: marginal
+    links:
+      - type: leads-to-loss
+        target: L-2
+
+  - id: SC-10
+    type: system-constraint
+    title: Every release job has a time limit
+    status: draft
+    description: >
+      Every job in release.yml must set timeout-minutes, well below GitHub's
+      6 hour limit.
+    links:
+      - type: prevents
+        target: H-10
+
+  - id: LS-3
+    type: loss-scenario
+    title: A stalled download holds a release job for up to 6 hours
+    status: draft
+    description: >
+      When a download stalls instead of failing, a job without
+      timeout-minutes runs until GitHub's 6 hour limit. The release jobs of
+      v0.1.11 had none. Measure: timeout-minutes 10 on all five jobs; the
+      slowest successful run in 30 days took 1.7 minutes. Test: control
+      job-without-time-limit plants a job without a limit and must turn
+      tests/release.rs red. That GitHub ends a job at its limit is
+      not tested here.
+    fields:
+      scenario-type: control-path
+      causal-factors:
+        - the download stalls without an error
+        - a job without timeout-minutes
+    links:
+      - type: leads-to-hazard
+        target: H-10
