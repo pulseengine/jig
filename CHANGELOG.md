@@ -12,6 +12,7 @@ are described in their GitHub release notes.
   not match SHA256SUMS.txt, before it publishes; it also stops when it cannot
   tell whether the release exists (REQ-037). Planted controls show each
   refusal red without a release.
+- Adds a control for the guard check.
 
 ## v0.1.12
 

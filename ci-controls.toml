@@ -656,3 +656,13 @@ check = "release: a published release is never replaced"
 run = 'bash ci-controls/release-try.sh create'
 plant = "ci-controls/release-state-unknown"
 stderr_or_stdout_matches = 'cannot tell whether release v0.0.0 exists'
+
+# The guard check's own command, on a pull_request workflow whose self-hosted
+# job runs for everyone.
+# rivet: verifies REQ-009
+[[control]]
+id = "guard-self-hosted-for-everyone"
+check = "guard: baseline / guard"
+run = 'plant guard .'
+plant = "ci-controls/guard-self-hosted-for-everyone"
+stderr_or_stdout_matches = 'zz-planted.yml:6 \(zz-self-hosted\): runs-on is not'
