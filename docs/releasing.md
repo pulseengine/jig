@@ -16,7 +16,9 @@ pinned.
    jig it built (REQ-032; no file or a red check stops the release before
    anything is signed), signs SHA256SUMS.txt keyless with
    cosign and attests the archives and the component. It refuses a tag that
-   does not name the Cargo.toml version.
+   does not name the Cargo.toml version, a tagged commit that is not on main,
+   files that differ from SHA256SUMS.txt in content or name, and a tag that
+   already has a release (REQ-037).
    If the last job stops while it uploads, for example at its time limit, a
    draft release can stay behind, and "Re-run failed jobs" then stops with
    "already exists". Look at it first: delete it only if it is a draft with

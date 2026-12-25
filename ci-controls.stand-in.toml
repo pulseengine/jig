@@ -278,3 +278,31 @@ check = "release: time limits counted in release.yml only"
 run = 'n=$(grep -c "timeout-minutes: 10" .github/workflows/release.yml); [ "$n" -eq 5 ] && echo "5 limits"'
 plant = "ci-controls/job-without-time-limit"
 stderr_or_stdout_matches = '.'
+
+# rivet: verifies REQ-037
+# A check of the listed files only: a file nobody listed passes it (FAIL-OPEN).
+[[control]]
+id = "stand-in-release-listed-files-only"
+check = "release: only the listed files are checked"
+run = 'cd ci-controls/fixtures/release/release-assets && sha256sum -c --strict SHA256SUMS.txt'
+plant = "ci-controls/release-file-not-in-sums"
+stderr_or_stdout_matches = '.'
+
+# rivet: verifies REQ-037
+# Sums taken after the change: a changed file passes them (FAIL-OPEN).
+[[control]]
+id = "stand-in-release-sums-taken-late"
+check = "release: sums taken again just before the check"
+run = 'cd ci-controls/fixtures/release/release-assets && sha256sum ./*.tar.gz ./*.json > SHA256SUMS.txt && sha256sum -c --strict SHA256SUMS.txt'
+plant = "ci-controls/release-file-changed-after-sums"
+stderr_or_stdout_matches = '.'
+
+# rivet: verifies REQ-037
+# Every failure of gh release view read as "no such release": an outage passes
+# it (FAIL-OPEN).
+[[control]]
+id = "stand-in-release-any-error-is-absent"
+check = "release: any gh failure read as not published"
+run = 'cd ci-controls/fixtures/release && if bin/gh release view v0.0.0 >/dev/null 2>&1; then exit 1; fi; bin/gh release create v0.0.0'
+plant = "ci-controls/release-state-unknown"
+stderr_or_stdout_matches = '.'

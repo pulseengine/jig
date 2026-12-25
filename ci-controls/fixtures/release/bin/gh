@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Stand-in for gh: no network. "published" says whether the release exists
+# (yes, no), or that GitHub does not answer (unknown).
+case "$1 $2 $(cat published)" in
+  "release view yes") echo "title: jig v0.0.0" ;;
+  "release view no") echo "release not found" >&2; exit 1 ;;
+  "release view unknown") echo "error connecting to api.github.com" >&2; exit 1 ;;
+  "release create "*) echo "stand-in gh: would create $3" ;;
+  *) echo "stand-in gh: unexpected: $*"; exit 9 ;;
+esac

@@ -16,15 +16,17 @@ artifacts:
       their check red, the always-green stand-ins must report FAIL-OPEN,
       and verdict --self-test covers the verdict's own rules. They prove only
       the forms somebody planted. Test for a form nobody planted: none yet.
-      Test for a wrong release: none yet. The jobs in release.yml check the
-      version of the built programs and native against wasm output, but no
-      control plants a fault there. The published signature is checked by hand.
+      Test for a wrong release: controls plant a tag beside main, a
+      file changed after the checksums, a file missing from the list or from the
+      release, a published release and a GitHub that does not answer. They run release.yml's step text on fixtures,
+      not a real release run. Test for a program built from wrong source: none
+      yet. The published signature is checked by hand.
     fields:
       scenario-type: inadequate-control-algorithm
       causal-factors:
         - the check does not recognise the form of the bad input
         - the check scanned nothing and did not say so
-        - release.yml has no planted control
+        - release.yml itself never runs on a planted fault
     links:
       - type: caused-by-uca
         target: UCA-1
