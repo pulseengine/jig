@@ -306,3 +306,13 @@ check = "release: any gh failure read as not published"
 run = 'cd ci-controls/fixtures/release && if bin/gh release view v0.0.0 >/dev/null 2>&1; then exit 1; fi; bin/gh release create v0.0.0'
 plant = "ci-controls/release-state-unknown"
 stderr_or_stdout_matches = '.'
+
+# rivet: verifies REQ-009
+# A guard that is content when the safe form occurs somewhere: a job beside it
+# that lacks the form passes it (FAIL-OPEN).
+[[control]]
+id = "stand-in-guard-form-occurs-somewhere"
+check = "guard: the safe form occurs in some workflow"
+run = 'grep -hc "head.repo.full_name == github.repository" .github/workflows/ci.yml'
+plant = "ci-controls/guard-self-hosted-for-everyone"
+stderr_or_stdout_matches = '.'

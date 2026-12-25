@@ -1,0 +1,9 @@
+name: planted
+on: pull_request
+permissions: {}
+jobs:
+  zz-self-hosted:
+    runs-on: [self-hosted, linux, x64, light]
+    timeout-minutes: 5
+    steps:
+      - run: "true"
